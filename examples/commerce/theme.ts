@@ -1,8 +1,8 @@
-import { LayoutGrid, Users, FilePlus2, ContactRound, ChartColumn, UserRound, Package, ShoppingBag, Ticket, Truck,
+import { UserRound, Package, ShoppingBag, Ticket, Truck,
   ClipboardList, Mouse, Keyboard, Headphones, Speaker, Zap, Camera, HardDrive, Cable, Battery, Monitor } from 'lucide-react'
-import { createHuman } from 'ai-gui/react'
+import { createHuman } from '@linghao-ai/ai-gui/ssr'
+import { pageIcons } from './icons'
 
-export const pageIcons = { '/': LayoutGrid, '/orders': ShoppingBag, '/orders/new': FilePlus2, '/stats': ChartColumn, '/customers': ContactRound, '/users': Users }
 const productIcons = [Mouse, Keyboard, Monitor, Headphones, Speaker, Zap, Camera, HardDrive, Cable, Battery]
 
 export const Human = createHuman({

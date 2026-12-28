@@ -1,10 +1,10 @@
-import { controlHint, isAvailable, optionReason } from './components/availability.js'
-import React, { useEffect, useRef, useState } from 'react'
+import { parseLine, parseReferences, type PageRequest, type MarkdownField, type MarkdownLink } from './protocol.js'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { ArrowUp, Check, CircleHelp, CornerDownRight, Copy, Maximize2, Minimize2, SquareTerminal, Trash2, Bot, ChartNoAxesColumn, Timer, Activity, CircleCheck, X } from 'lucide-react'
-import type { Control, Page, Snapshot } from './model.js'
+import type { LabSnapshot } from './presentation.js'
+import type { Snapshot } from './model.js'
 
 export type Send = (cmd: string, source?: string) => void
-import { controlAction, visibleControls } from './components/index.js'
 
 export function Expand({ name, expanded, toggle }: { name: string; expanded: boolean; toggle: () => void }) {
   const title = (expanded ? '还原' : '展开') + name
@@ -13,86 +13,141 @@ export function Expand({ name, expanded, toggle }: { name: string; expanded: boo
   </button>
 }
 
+function RawMarkdown({ markdown, view }: { markdown: string; view?: string }) {
+  const [expanded, setExpanded] = useState(false)
+  const source = view && !expanded ? markdown.replace(' · view=' + view, ' · view=…') : markdown
+  const definitions = source.search(/^\[\d+\]: action:/m)
+  return <>
+    <pre className="code md-source">{definitions < 0 ? source : <>
+      {source.slice(0, definitions)}<span>{source.slice(definitions)}</span>
+    </>}</pre>
+    <div className="ai-foot">
+      <span className="purple">只读</span>
+      {view ? <>复制包含完整 view
+        <button type="button" className="plain purple" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '展开'} view</button>
+      </> : '服务端返回的 Markdown'}
+    </div>
+  </>
+}
+
 export function AgentView({ snapshot, send, hover, onHover, expand, notify, children }: {
   children: React.ReactNode
-  snapshot: Snapshot; send: Send
+  snapshot: { markdown: string; tokens?: LabSnapshot['tokens'] }
+  send: (request: PageRequest, source: string, version: number) => void
   hover?: number; onHover: (id?: number) => void; expand: React.ReactNode; notify: (s: string) => void
 }) {
   const [copied, setCopied] = useState(false)
-  const [field, setField] = useState<Control>()
-  const { page, version } = snapshot
-  const content = snapshot.markdown
-  const controls = visibleControls(page)
-  const options = field?.field?.type === 'enum' ? field.field.options : field?.options
-  useEffect(() => { setField(undefined); onHover(undefined) }, [version, onHover])
+  const id = useId()
+  const [tab, setTab] = useState(0)
+  const raw = tab === 1
+  const { markdown: content, view } = parseReferences(snapshot.markdown)
+  const lines = content.split('\n')
+  const version = Number(/^\/\S* · v(\d+)/m.exec(content)?.[1])
+  const parsed = lines.map(parseLine)
+  const tokens = parsed.flat()
+  const fields = tokens.filter((t): t is MarkdownField => t.kind === 'field' && !t.blocked)
+  const submits = tokens.filter((t): t is MarkdownLink => t.kind === 'submit')
+  const [editing, edit] = useState<string>()
+  const editor = useRef<HTMLFormElement>(null)
+  useEffect(() => { edit(undefined); onHover(undefined) }, [version, onHover])
+  function perform(token: MarkdownField | MarkdownLink) {
+    if (token.kind === 'field') {
+      edit(token.name)
+      const input = editor.current?.elements.namedItem(token.name)
+      if (input instanceof HTMLElement) input.focus()
+    } else if (token.kind === 'submit' && fields.length) {
+      const button = editor.current?.querySelector<HTMLButtonElement>('button[value="' + token.ref + '"]')
+      if (button) editor.current?.requestSubmit(button)
+      else edit(fields[0].name)
+    } else send(token.kind === 'submit' ? { action: token.ref, fields: {} } : 'click(' + token.ref + ')', 'AI 视图', version)
+  }
   async function copy() {
     try {
-      await navigator.clipboard.writeText(content)
+      await navigator.clipboard.writeText(snapshot.markdown)
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch { notify('复制失败，请手动选择文本复制') }
   }
-  function code(line: string) {
-    if (!/\[\d+\]/.test(line)) {
+  function code(line: string, i: number) {
+    if (!parsed[i].length) {
       if (/^#{1,6} /.test(line)) return <strong>{line}</strong>
       if (line.startsWith('/') || line.startsWith('ID ')) return <span className="muted">{line}</span>
+      return line
     }
-    return line.split(/(\[\d+\])/g).map((s, i) => {
-      if (!(i % 2)) return s
-      const c = controls.find(c => c.ref === Number(s.slice(1, -1)))
-      if (!c) return s
-      return <button key={i} className="ref" data-linked={hover === c.ref || undefined}
-        disabled={!isAvailable(c)} title={controlHint(c) ?? c.label} aria-label={s + c.label} onMouseEnter={() => onHover(c.ref)} onMouseLeave={() => onHover()}
-        onClick={() => controlAction(c) === 'click' ? send('click(' + c.ref + ')', 'AI 视图') : setField(c)}>{s}</button>
-    })
+    const parts: React.ReactNode[] = []
+    let from = 0
+    for (const t of parsed[i]) {
+      const ref = t.kind === 'field' ? undefined : t.ref
+      const disabled = t.blocked && !(t.kind === 'submit' && !t.busy && fields.length)
+      parts.push(line.slice(from, t.index),
+        <button key={t.index} className="ref" data-linked={ref && hover === ref || undefined}
+          disabled={disabled} title={t.label} aria-label={t.kind === 'field' ? t.name + ' ' + t.label : t.label}
+          onMouseEnter={() => onHover(ref)} onMouseLeave={() => onHover()} onClick={() => perform(t)}>{t.text}</button>)
+      from = t.index + t.text.length
+    }
+    return [...parts, line.slice(from)]
   }
   return <>
-    <header><Bot className="purple"/><h2>AI 视图</h2>
+    <header><Bot className="purple"/>
+      <div className="md-tabs" role="tablist" aria-label="Markdown 视图">
+        {['AI 视图', '原始 MD'].map((label, i) => <button key={label} type="button" role="tab"
+          id={id + '-tab-' + i} aria-controls={id + '-panel-' + i}
+          aria-selected={tab === i} tabIndex={tab === i ? 0 : -1}
+          onClick={() => setTab(i)}
+          onKeyDown={event => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+            event.preventDefault()
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - tab
+            setTab(next)
+            document.getElementById(id + '-tab-' + next)?.focus()
+          }}>{label}</button>)}
+      </div>
       {children}
-      <button className="icon" onClick={copy} title={copied ? '已复制' : '复制内容'} aria-label="复制内容">{copied ? <Check/> : <Copy/>}</button>
+      <button className="icon" onClick={copy} title={copied ? '已复制' : '复制完整原始 MD'} aria-label="复制完整原始 MD">{copied ? <Check/> : <Copy/>}</button>
       {expand}
     </header>
-    <div className="code markdown" key={page.path + page.kind + page.title}>
-      {content.split('\n').map((line, i) => <div key={i} data-line={i+1}><span>{code(line)}</span></div>)}
+    <div className="md-pane" role="tabpanel" id={id + '-panel-1'} aria-labelledby={id + '-tab-1'} hidden={!raw}>
+      {raw && <RawMarkdown key={version} markdown={snapshot.markdown} view={view}/>}
     </div>
-    {field ? <form className="inline-fill" onSubmit={e => {
-      e.preventDefault()
-      const value = new FormData(e.currentTarget).get('value')
-      if (typeof value !== 'string' || optionReason(field, value)) return notify('请先选择可用的选项')
-      send('fill(' + field.ref + ', ' + JSON.stringify(value) + ')', 'AI 视图')
-      setField(undefined)
-    }}>
-      <label>[{field.ref}] {field.label}</label>
-      {options ? <select autoFocus name="value" aria-label={field.label} defaultValue={field.value}>
-        {field.field?.type === 'enum' && (!field.field.required || !field.value) &&
-          <option value="" disabled={field.field.required}>未设置</option>}
-        {options.map(o => <option key={o} value={o} disabled={!!optionReason(field, o)} title={optionReason(field, o)}>{o}</option>)}
-      </select> : <input name="value" type={field.type === 'quantity' ? 'number' : 'text'} min={field.min} max={field.max} aria-label={field.label} autoFocus defaultValue={field.value} required={field.field?.required}
-        placeholder={field.field?.type === 'date' ? 'YYYY-MM-DD' : undefined}
-        maxLength={field.field?.type === 'text' ? field.field.maxLength : 40}/>}
-      <button className="primary">填写</button><button type="button" className="icon" aria-label="关闭" onClick={() => setField(undefined)}><X/></button>
-    </form> : <div className="ai-foot"><span className="purple">MD</span>
-      点击可用的 [编号] 操作
-      {snapshot.tokens.markdown > 0 && <span>{snapshot.tokens.markdown.toLocaleString()} tokens</span>}</div>}
+    <div className="md-pane" role="tabpanel" id={id + '-panel-0'} aria-labelledby={id + '-tab-0'} hidden={raw}>
+      <div className="code markdown" key={lines[0]}>
+        {lines.map((line, i) => <div key={i} data-line={i+1}><span>{code(line, i)}</span></div>)}
+      </div>
+      {editing ? <form ref={editor} key={version} className="inline-fill" onSubmit={e => {
+        e.preventDefault()
+        const button = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
+        const action = Number(button?.value) || undefined
+        const data = new FormData(e.currentTarget)
+        const entries = fields.filter(f => button?.value === 'search' ? f.type === 'search' :
+          action || data.get(f.name) !== f.value)
+        const values = Object.fromEntries(entries.map(f => [f.name, String(data.get(f.name))]))
+        send({ action, fields: values }, 'AI 视图', version)
+      }}>
+        {fields.map(f => <label key={f.name}><span>{f.label} · {f.name}</span>
+          {f.options ? <select name={f.name} aria-label={f.label} required={f.required} defaultValue={f.value} autoFocus={editing === f.name}>
+            {(!f.value || (f.type !== 'select' && !f.required)) && <option value="">未设置</option>}
+            {f.value && !f.options.includes(f.value) && <option value={f.value} disabled>{f.value}</option>}
+            {f.options.map(o => <option key={o} value={o}>{o}</option>)}
+          </select> : <input name={f.name} aria-label={f.label} required={f.required} defaultValue={f.value} autoFocus={editing === f.name}
+            type={f.type === 'date' ? 'date' : ['integer','number'].includes(f.type) ? 'number' : 'text'}
+            min={f.min} max={f.max} step={f.type === 'integer' ? 1 : 'any'} maxLength={f.maxLength ?? 40}/>}
+        </label>)}
+        <div className="actions">
+          {submits.map(t => <button className="primary" key={t.ref} value={t.ref} disabled={t.busy}>{t.label}</button>)}
+          {!submits.length && <button className="primary">应用</button>}
+          {fields.some(f => f.type === 'search') && <button value="search" formNoValidate>搜索</button>}
+          <button type="button" className="icon" aria-label="关闭" onClick={() => edit(undefined)}><X/></button>
+        </div>
+      </form> : <div className="ai-foot"><span className="purple">MD</span>
+        点击字段编辑表单，点击链接执行操作
+        {!!snapshot.tokens?.markdown && <span>{snapshot.tokens.markdown.toLocaleString()} tokens</span>}</div>}
+    </div>
   </>
 }
 
-function shortcuts(page: Page) {
-  if (page.kind === 'menu') return ['read()', ...page.navigation.filter(isAvailable).slice(0, 2).map(c => 'click(' + c.ref + ')')]
-  if (page.kind === 'tree') return ['read()', 'back()']
-  if (page.kind === 'list') {
-    const profile = page.rows[0]?.cells.find(cell => typeof cell !== 'string' && cell.kind === 'profile')
-    const order = page.rows[0]
-    const sample = profile && typeof profile !== 'string' && profile.kind === 'profile' ? profile.name : order ? '#' + order.id : ''
-    return ['read()', ...page.toolbar.filter(isAvailable).filter(c => c.type === 'text' || controlAction(c) === 'click').map(c => c.type === 'text'
-      ? 'fill(' + c.ref + ', ' + JSON.stringify(sample) + ')' : 'click(' + c.ref + ')')]
-  }
-  return ['read()', ...isAvailable(page.submit) ? ['click(' + page.submit.ref + ')'] : [],
-    ...isAvailable(page.cancel) ? ['back()'] : []]
-}
-
 export function Console({ usage, snapshot, send, requestTask, clear, help, expand }: {
-  usage: () => void; snapshot: Snapshot; send: Send; requestTask: (s: string) => void; clear: () => void; help: () => void; expand: React.ReactNode
+  usage: () => void; snapshot: LabSnapshot; send: Send; requestTask: (s: string) => void; clear: () => void; help: () => void; expand: React.ReactNode
 }) {
   const [cmd, setCmd] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -103,6 +158,8 @@ export function Console({ usage, snapshot, send, requestTask, clear, help, expan
   useEffect(() => {
     if (logs.current) logs.current.scrollTop = logs.current.scrollHeight
   }, [lastId])
+  const links = parseReferences(snapshot.markdown).markdown.split('\n').flatMap(parseLine).filter((t): t is MarkdownLink => t.kind === 'click' && !t.blocked)
+  const shortcuts = ['read()', ...links.slice(0, 2).map(t => 'click(' + t.ref + ')'), 'back()']
   function run(command: string) {
     if (!command.trim()) return
     history.current.push(command)
@@ -129,7 +186,7 @@ export function Console({ usage, snapshot, send, requestTask, clear, help, expan
       {!lastId && <div className="output">暂无记录，输入 read() 读取页面</div>}
     </div>
     <div className="quick"><div>快捷指令<button className="icon" aria-label="指令帮助" onClick={help}><CircleHelp/></button></div>
-      {shortcuts(snapshot.page).map(s => <button key={s} onClick={() => run(s)}>{s}</button>)}
+      {shortcuts.map(s => <button key={s} onClick={() => run(s)}>{s}</button>)}
     </div>
     <form className="command" onSubmit={e => { e.preventDefault(); run(cmd) }}>
       <b>›</b>
@@ -145,7 +202,7 @@ export function Console({ usage, snapshot, send, requestTask, clear, help, expan
   </>
 }
 
-export function Metrics({ snapshot, help }: { snapshot: Snapshot; help: () => void }) {
+export function Metrics({ snapshot, help }: { snapshot: Pick<Snapshot, 'stats' | 'tokens'>; help: () => void }) {
   const { stats, tokens } = snapshot
   const ratio = tokens.html ? tokens.markdown / tokens.html : 0
   const max = Math.max(tokens.markdown, tokens.html)

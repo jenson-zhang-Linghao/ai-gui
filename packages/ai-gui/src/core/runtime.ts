@@ -1,3 +1,4 @@
+import { bindings } from './identity.js'
 import { assertAvailable, assertWritable, isAvailable } from '../components/availability.js'
 import type { Components } from '../components/tree.js'
 import { controlAction, createComponents, isDialog, visibleControls, type Change, type Page, type View } from '../components/index.js'
@@ -48,6 +49,19 @@ export function definePage<S>(definition: Definition<S>) {
       })
     } else if (visible.length !== controls.length || visible.some((c, i) => controls[i] !== c))
       throw Error('请按显示顺序创建控件，隐藏的控件不能注册操作')
+
+    // Bind a submitted business key to one visible field, including its stable row identity.
+    const names = new Set<string>()
+    for (const { c, row } of bindings(page)) {
+      if (controlAction(c) !== 'fill') continue
+      const base = c.field?.name ?? c.name ?? c.id ?? c.label
+      const name = row?.id === undefined ? base : base + '.' + row.id
+      if (!/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(name) || ['__proto__', 'prototype', 'constructor'].includes(name))
+        throw Error('请为字段「' + c.label + '」指定有效的业务名称')
+      if (names.has(name)) throw Error('表单字段重名，请指定不同的 name 或 rowId：' + name)
+      c.name = name
+      names.add(name)
+    }
 
     async function apply(cmd: Command): Promise<Change<S>> {
       if (cmd.action === 'read') return { state, message: '已读取页面 · ' + controls.filter(isAvailable).length + ' 个可用操作' }

@@ -1,7 +1,8 @@
+import { parseLine } from '../protocol.js'
 import { controlHint } from '../components/availability.js'
 import type { AIFieldRenderers } from '../mdx/fields.js'
 import type { Components } from '../components/tree.js'
-import { visibleControls, type MenuView, type Page } from '../components/index.js'
+import { isSubmit, visibleControls, type MenuView, type Page } from '../components/index.js'
 import type { RouteMap } from '../core/routes.js'
 import { createMarkdownComponents, escapeData } from '../mdx/components.js'
 import DefaultPage from '../mdx/default.generated.js'
@@ -17,13 +18,14 @@ export function createMarkdown(entries: RouteMap, menuPage: () => MenuView, defi
     const template = entries[page.path]?.template ?? DefaultPage
     const title = page.kind === 'list' ? page.pageTitle : page.title
     const { components, finish } = createMarkdownComponents(page, version, base, definitions, aiFields)
-    const output = finish(template({ page, title, version, components }))
+    const output = finish(template({ page, title: escapeData(title), version, components }))
     if (!output.startsWith('# ') || !output.split('\n', 2)[1]?.startsWith(page.path + ' · v' + version))
       throw Error(page.path + ' 的 MDX 模板应以标题和 <Location /> 开头')
-    const refs = [...output.matchAll(/\[(\d+)\]/g)].map(match => Number(match[1]))
+    const tokens = output.split('\n').flatMap(parseLine)
     const expected = visibleControls(page)
-    const actual = new Set(refs)
-    if (refs.length !== expected.length || expected.some(c => !actual.has(c.ref))) {
+    const actual = new Set(tokens.map(t => t.kind === 'field' ? 'field:' + t.name : t.kind + ':' + t.ref))
+    if (tokens.length !== expected.length || expected.some(c =>
+      !actual.has(c.name ? 'field:' + c.name : (isSubmit(page, c) ? 'submit:' : 'click:') + c.ref))) {
       throw Error(page.path + ' 的 MDX 模板与可见控件不一致')
     }
     return output

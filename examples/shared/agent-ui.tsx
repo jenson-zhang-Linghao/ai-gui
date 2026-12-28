@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { ChevronDown, Sparkles, Square } from 'lucide-react'
-import type { AgentStatus } from 'ai-gui'
+import type { AgentStatus } from '@linghao-ai/ai-gui'
 
 export function AgentPrompt({ task, setTask, examples, placeholder, busy, connected, requestTask, stop }: {
   task: string
@@ -38,6 +38,15 @@ export function AgentUsage({ agent }: { agent?: AgentStatus }) {
   return <>
     <h2>Pi Agent 调用明细</h2>
     <p>最近任务共 {agent?.calls} 次调用，消耗 {agent?.tokens.toLocaleString()} tokens。展开可查看每轮的 Markdown、模型回复与工具调用和实际执行结果。用量包含任务、提示词、简短历史及回复。</p>
+    {!!agent?.requests?.length && <details className="round">
+      <summary>业务接口请求 · {agent.requests.length} 次</summary>
+      <p>请求体大小按 UTF-8 字节统计。view 由客户端传递，日志中已省略原文。模型只看到页面正文和数字编号。</p>
+      <pre>{agent.requests.map(r => [
+        r.method + ' ' + r.path + ' → HTTP ' + r.status + (r.version ? ' · v' + r.version : ''),
+        r.bytes && '请求体 ' + r.bytes + ' B' + (r.viewBytes ? ' · 其中 view ' + r.viewBytes + ' B' : ''),
+        r.body && JSON.stringify(JSON.parse(r.body), null, 2),
+      ].filter(Boolean).join('\n')).join('\n\n')}</pre>
+    </details>}
     {agent?.rounds.map((r, i) => <details key={i} className="round">
       <summary>第 {i + 1} 轮 · {{ full: '全页', delta: '增量', receipt: '回执' }[r.mode]} · {r.commands.length} 步 <b>{r.tokens} tokens</b></summary>
       <div>输入 {r.input ?? '—'} · 输出 {r.output ?? '—'}</div>

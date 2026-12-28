@@ -12,3 +12,4 @@ export type { FieldSchema, FieldDefinition, FieldType, FieldValue, ActionDefinit
 export type { AIFieldRenderers } from './mdx/fields.js'
 export { controlState, controlHint, isAvailable, optionReason, type Availability, type FieldAvailability,
   type OptionRestrictions, type ControlState } from './components/availability.js'
+export { parseReferences, resolveReference, parseLine, type DestinationRef, type FormRequest, type PageRequest, type MarkdownField, type MarkdownLink } from './protocol.js'

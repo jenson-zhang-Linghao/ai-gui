@@ -12,7 +12,7 @@ export type Route = Availability & {
 }
 export type RouteMap = Record<string, Route> & { '/': Route }
 
-// Safe to share with the browser. State and handlers live in defineApp.
+// Templates and route definitions run on the server.
 export function defineRoutes<const R extends RouteMap>(entries: R, options: { components?: Components; aiFields?: AIFieldRenderers } = {}) {
   const aiFields = Object.freeze({ ...options.aiFields })
   const components = registry(options.components)
@@ -20,7 +20,7 @@ export function defineRoutes<const R extends RouteMap>(entries: R, options: { co
   const paths = Object.keys(entries) as Path[]
   if (!Object.hasOwn(entries, '/')) throw Error('缺少首页 /')
   const titles = new Set<string>()
-  const reserved = new Set(['/menu', '/page', '/events', '/view-events', '/frame-view'])
+  const reserved = new Set(['/menu', '/page', '/events', '/view', '/view-events', '/frame-view'])
   for (const path of paths) {
     if (!/^\/(?:[\w-]+(?:\/[\w-]+)*)?$/.test(path)) throw Error('无效页面路径 ' + path)
     if (reserved.has(path) || path.startsWith('/ai/')) throw Error('页面路径与框架接口冲突 ' + path)

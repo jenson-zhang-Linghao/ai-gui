@@ -1,5 +1,5 @@
-import { definePage } from 'ai-gui'
-import type { Control, ModalRow } from 'ai-gui'
+import { definePage } from '@linghao-ai/ai-gui'
+import type { Control, ModalRow } from '@linghao-ai/ai-gui'
 import type { User } from './users.page'
 import {
   aggregate, available, coupons, emptyShipping, home, initialOrders, methods, money, products, statuses,
@@ -12,13 +12,8 @@ const customerLabel = (u: User) => u.name + ' (#' + u.id + ')'
 const formTitle = (draft: Draft) => draft.id ? '编辑订单 #' + draft.id : '新增订单'
 
 function orderBatchHint(openEditor: boolean, needsCustomer: boolean) {
-  const steps = [
-    ...(openEditor ? ['新增订单'] : []),
-    ...(needsCustomer ? ['选择客户', '客户名/选择', '确认选择'] : []),
-    '选择商品', ['商品名', '数量'], '确认选择',
-    '选择优惠券', '券名/选择', '确认选择', '核对订单',
-  ]
-  return '同一批次 ' + JSON.stringify(steps) + '。替换名称和数量。商品可多项。没指定券就跳过选券，默认自提。'
+  return (openEditor ? '新增订单后，' : '') + (needsCustomer ? '先选择客户并确认，' : '') +
+    '打开选择商品，按 quantity.商品编号 一次提交数量和确认选择。可选优惠券，默认自提，最后核对订单。'
 }
 
 function summary(basket: Basket): ModalRow[] {
@@ -113,8 +108,7 @@ export function ordersPage(customers: readonly User[]) {
           const q = sub.query.trim().toLowerCase()
           const rows: ModalRow[] = [{
             style: 'search', title: '', controls: [
-              Input(goods ? '搜索商品或编号' : '搜索客户或 ID', sub.query, query =>
-                open({ ...sub, query, page: 1 }, '已筛选 ' + query)),
+              Input(goods ? '搜索商品或编号' : '搜索客户或 ID', sub.query, query => open({ ...sub, query, page: 1 }, '已筛选 ' + query), { name: 'query' }),
             ],
           }]
           const start = (sub.page - 1) * 5
@@ -128,8 +122,7 @@ export function ordersPage(customers: readonly User[]) {
               rows.push({
                 style: 'item', rowId: p.sku + 1, title: p.name, aliases: ['P' + (p.sku + 1)], selected: count > 0,
                 detail: 'P' + (p.sku + 1) + ' · ' + money(p.price) + (max ? ' · 库存 ' + max : ' · 售罄'),
-                controls: [Quantity('数量', count, 0, max, n =>
-                  open({ ...sub, items: updateItems(sub.items, p.sku, n) }, p.name + ' × ' + n), { disabled: !max && '已售罄' })],
+                controls: [Quantity('数量', count, 0, max, n => open({ ...sub, items: updateItems(sub.items, p.sku, n) }, p.name + ' × ' + n), { name: 'quantity', disabled: !max && '已售罄' })],
               })
             }
           } else {
@@ -187,9 +180,9 @@ export function ordersPage(customers: readonly User[]) {
             controls: [Button('选择', () => update({ method }))],
           }))
           if (s.method !== '门店自提') rows.push(
-            { style: 'field', title: '', controls: [Input('收货人', s.recipient, recipient => update({ recipient }), { required: true })] },
-            { style: 'field', title: '', controls: [Input('模拟手机号', s.phone, phone => update({ phone }), { required: true })] },
-            { style: 'field', title: '', controls: [Input('收货地址', s.address, address => update({ address }), { required: true })] },
+            { style: 'field', title: '', controls: [Input('收货人', s.recipient, recipient => update({ recipient }), { name: 'recipient', required: true })] },
+            { style: 'field', title: '', controls: [Input('模拟手机号', s.phone, phone => update({ phone }), { name: 'phone', required: true })] },
+            { style: 'field', title: '', controls: [Input('收货地址', s.address, address => update({ address }), { name: 'address', required: true })] },
           )
           return picker('选择配送', '仅供演示，请勿输入真实联系方式', rows,
             () => patch({ shipping: s.method === '门店自提' ? emptyShipping() : s }, '配送 · ' + s.method), shippingIssue(s))
@@ -220,7 +213,7 @@ export function ordersPage(customers: readonly User[]) {
         for (const { sku, count } of draft.items) rows.push({
           style: 'item', rowId: sku + 1, title: products[sku].name, detail: money(products[sku].price) + ' / 件',
           controls: [
-            Quantity('数量', count, 1, stock(sku), n => patch({ items: updateItems(draft.items, sku, n) }, products[sku].name + ' × ' + n)),
+            Quantity('数量', count, 1, stock(sku), n => patch({ items: updateItems(draft.items, sku, n) }, products[sku].name + ' × ' + n), { name: 'quantity' }),
             Button('移除', () => patch({ items: updateItems(draft.items, sku, 0) }, '已移除' + products[sku].name)),
           ],
         })
@@ -229,7 +222,7 @@ export function ordersPage(customers: readonly User[]) {
             open({ kind: 'shipping', shipping: draft.shipping }, '选择配送'))] },
           { title: '优惠券', detail: coupons[draft.coupon].name, controls: [Button('选择优惠券', () =>
             open({ kind: 'coupon', coupon: draft.coupon }, '选择优惠券'))] },
-          { title: '', style: 'field', controls: [Input('备注', draft.note, note => patch({ note }, '已更新备注'))] },
+          { title: '', style: 'field', controls: [Input('备注', draft.note, note => patch({ note }, '已更新备注'), { name: 'note' })] },
           ...summary(draft),
         )
         return Dialog({
@@ -283,10 +276,8 @@ export function ordersPage(customers: readonly User[]) {
         title: linked ? customerLabel(linked) + ' 的订单' : '订单列表',
         batchHint: orderBatchHint(true, !linked),
         toolbar: [
-          Input('订单号、商品或用户', state.query, query =>
-            change({ query, page: 1 }, query ? '已搜索 ' + query : '已清空搜索')),
-          Select('状态', state.status, ['全部', ...statuses], status =>
-            change({ status, page: 1 }, '订单状态 · ' + status)),
+          Input('订单号、商品或用户', state.query, query => change({ query, page: 1 }, query ? '已搜索 ' + query : '已清空搜索'), { name: 'query' }),
+          Select('状态', state.status, ['全部', ...statuses], status => change({ status, page: 1 }, '订单状态 · ' + status), { name: 'status' }),
           Button('新增订单', () => ({ state, navigate: { path: '/orders/new', params: { userId: linked?.id } }, message: '已打开新增订单表单' })),
         ],
         data,
@@ -294,7 +285,7 @@ export function ordersPage(customers: readonly User[]) {
           { label: '商品 / 单号', heading: '商品 单号', cell: o => ({ kind: 'stack', text: products[o.items[0].sku].name + (o.items.length > 1 ? ' 等' + o.items.length + '种' : o.items[0].count > 1 ? ' ×' + o.items[0].count : ''), detail: '#' + o.id }) },
           { label: '用户 / 金额', heading: '用户(点击查看) 金额', cell: o => {
             const u = customer(o.userId)
-            return { kind: 'stack', text: u.name, detail: money(totals(o).due), link: Button(u.name, () => visit(u)) }
+            return { kind: 'stack', text: u.name, detail: money(totals(o).due), link: Button(u.name, () => visit(u), { id: 'order.customer' }) }
           } },
           { label: '状态', cell: o => ({
             kind: 'badge', text: o.status, active: o.status === '已完成',
@@ -303,7 +294,7 @@ export function ordersPage(customers: readonly User[]) {
         ],
         actions: order => {
           const changeStatus = transitions[order.status]
-          const actions = [Button('详情', () => change({ dialog: { kind: 'detail', order } }, '查看订单 #' + order.id))]
+          const actions = [Button('详情', () => change({ dialog: { kind: 'detail', order } }, '查看订单 #' + order.id), { id: 'order.details' })]
           if (changeStatus) actions.push(Button(changeStatus.action, () =>
             change({ dialog: { kind: 'confirm', order } }, '请确认订单 #' + order.id + ' ' + changeStatus.action)))
           return actions

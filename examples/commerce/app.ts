@@ -1,4 +1,4 @@
-import { defineApp, mapPage, type Destination, type Page, type PageInstance, type Control } from 'ai-gui'
+import { defineApp, mapPage, type Destination, type Page, type PageInstance, type Control } from '@linghao-ai/ai-gui'
 import { manifest, type Path } from './routes'
 import usersPage from './pages/users.page'
 import { initialOrders, ordersPage, parentOrderState } from './pages/orders.page'
@@ -96,7 +96,7 @@ function checkNames(page: Page, state: State) {
     }
   }
   if (ambiguous.size) {
-    const hint = [...ambiguous].join('、') + ' 有同名用户，请用「#行ID/按钮名」指定对象，无法确定时先询问。'
+    const hint = [...ambiguous].join('、') + ' 有同名用户，请核对行 ID 后选择对应的链接，无法确定时先询问。'
     page.batchHint = [page.batchHint, hint].filter(Boolean).join(' ')
   }
 }

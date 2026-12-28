@@ -11,6 +11,8 @@ export type ComponentProps = FieldAvailability & {
   batchBoundary?: boolean
 }
 export type HumanComponentProps = ComponentProps & {
+  inputName?: string
+  buttonProps?: { type: 'submit'; name: string; value: string }
   click: () => void
   fill: (value: string) => void
 }

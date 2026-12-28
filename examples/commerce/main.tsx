@@ -1,19 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, BookOpen, CodeXml, ChevronDown, Monitor, Play, RotateCcw, Square, X } from 'lucide-react'
+import { parseReferences } from '@linghao-ai/ai-gui/protocol'
+import { useLab, agentPost } from '../shared/lab'
 import { AgentPrompt, AgentUsage } from '../shared/agent-ui'
-import { Human, pageIcons } from './theme'
+import { pageIcons } from './icons'
 import menuSource from './pages/menu.page.ts?raw'
 import userSource from './pages/users.page.ts?raw'
 import orderSource from './pages/orders.page.ts?raw'
 import customerSource from './pages/customers.page.ts?raw'
 import statsSource from './pages/stats.page.ts?raw'
-import { paths, routes, manifest } from './routes'
-import { AgentView, Console, Expand, Metrics } from 'ai-gui/devtools'
-import { FrameView, post, useGuiSession } from 'ai-gui/react'
+import { AgentView, Console, Expand, Metrics } from '@linghao-ai/ai-gui/devtools'
+import { FrameView, ServerView, post, type LabSnapshot } from '@linghao-ai/ai-gui/react'
 import './style.css'
-import { controlHint, type Page, type Snapshot } from 'ai-gui'
-import { defaultRender, type RenderMode } from '../../ai-gui.config'
+import type { PageRequest } from '@linghao-ai/ai-gui'
 
 
 const templates = import.meta.glob<string>('./pages/*.ai.mdx', { query: '?raw', eager: true, import: 'default' })
@@ -43,9 +43,9 @@ function defaultTask(path: string) {
   return examples[2]
 }
 
-function Modal({ kind, snapshot, close, reset }: { kind: string; snapshot: Snapshot; close: () => void; reset: () => void }) {
-  const path = snapshot.page.path.split('/')[1] || 'menu'
-  const template = (snapshot.page.path.slice(1).replaceAll('/', '-') || 'menu') + '.ai.mdx'
+function Modal({ kind, snapshot, close, reset }: { kind: string; snapshot: LabSnapshot; close: () => void; reset: () => void }) {
+  const path = snapshot.path.split('/')[1] || 'menu'
+  const template = (snapshot.path.slice(1).replaceAll('/', '-') || 'menu') + '.ai.mdx'
   const source = path === 'menu' ? menuSource : path === 'orders' ? orderSource : path === 'customers' ? customerSource : path === 'stats' ? statsSource : userSource
   const agent = snapshot.agent
   const dialog = useRef<HTMLDialogElement>(null)
@@ -55,7 +55,7 @@ function Modal({ kind, snapshot, close, reset }: { kind: string; snapshot: Snaps
       <button className="icon close" onClick={close} aria-label="关闭"><X/></button>
       {kind === 'template' ? <>
         <h2>AI 模板 <code>{template}</code></h2>
-        <p>浏览器和服务端共用这份模板。模型读取渲染后的 Markdown。</p>
+        <p>服务端使用这份模板生成 Markdown。模型读取渲染后的 Markdown。</p>
         <pre tabIndex={0}><code>{templates['./pages/' + template]}</code></pre>
       </> : kind === 'source' ? <>
         <h2>页面逻辑 <code>{path}.page.ts</code></h2>
@@ -77,18 +77,18 @@ function Modal({ kind, snapshot, close, reset }: { kind: string; snapshot: Snaps
           <dt>open("/customers")</dt><dd>编辑客户档案，查看订单或为客户开单</dd>
           <dt>open("/stats")</dt><dd>按状态或客户汇总，点击查订单查看明细</dd>
           <dt>read()</dt><dd>读取当前页面与可用操作</dd>
-          <dt>fill(1, "张三")</dt><dd>按编号填写或选择，立即生效</dd>
+          <dt>{'submit({"fields":{"query":"张三"}})'}</dt><dd>按业务名筛选用户</dd>
           <dt>click(5)</dt><dd>点击当前页面的 5 号按钮</dd>
           <dt>back()</dt><dd>退出弹窗或返回之前的页面并保留筛选条件</dd>
         </dl>
         <h3>外部 Agent 接入</h3>
-        <p>先看 <a href="/ai/menu" target="_blank" rel="noreferrer">功能菜单</a> 或读取当前 <a href="/ai/page" target="_blank" rel="noreferrer">Markdown</a>，将最新版本号与指令通过 POST 发送给 <code>/ai/action</code>。页面变化后旧版本会失效。接口示例见 README。</p>
+        <p>先看 <a href="/ai/menu" target="_blank" rel="noreferrer">功能菜单</a> 或读取当前 <a href="/ai/page" target="_blank" rel="noreferrer">Markdown</a>，将当前 Markdown 中的 view、版本、业务动作与参数通过 POST 发送给 <code>/ai/action</code>。使用回复里的新上下文继续操作。接口示例见 README。</p>
         <h3>统计口径</h3>
         <p>以 o200k_base 对当前人类视图内容的静态 HTML 和 AI 视图原文分词，含 HTML 中的图标，不含样式、脚本及实验台外框。节省比例仅指页面文本。</p>
         <p>统计包含初始化、外部读取及手动操作。耗时为服务端执行和生成视图的平均时间，不含网络与模型推理。清空记录可重新计数。</p>
       </> : <>
         <h2>重置演示环境？</h2>
-        <p>将恢复初始的 24 位用户和 18 笔模拟订单，并清除所有操作记录和统计。此操作会影响当前服务下的所有窗口。</p>
+        <p>将恢复初始的 24 位用户和 18 笔模拟订单，并清除所有操作记录和统计。仅重置本标签页的业务数据，并清空当前 Agent 服务的任务记录。</p>
         <div className="actions"><button onClick={close}>取消</button><button className="primary" onClick={reset}>确认重置</button></div>
       </>}
     </article>
@@ -106,10 +106,6 @@ function App() {
   const [toast, setToast] = useState('')
   const [layout, setLayout] = useState<'iframe' | 'single'>(() =>
     new URLSearchParams(window.location.search).get('view') === 'single' ? 'single' : 'iframe')
-  const [renderMode, setRenderMode] = useState<RenderMode>(() => {
-    const mode = new URLSearchParams(window.location.search).get('render')
-    return mode === 'client' || mode === 'server' ? mode : defaultRender
-  })
   const timeout = useRef<number>(0)
   const playback = useRef(0)
 
@@ -118,7 +114,7 @@ function App() {
     clearTimeout(timeout.current)
     timeout.current = window.setTimeout(() => setToast(''), 2800)
   }
-  const { snapshot, connected, clientId, dispatch, idle } = useGuiSession(manifest, renderMode, notify)
+  const { snapshot, connected, dispatch, idle, clear, agentConnected } = useLab(notify)
   useEffect(() => {
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog')) setExpanded('') }
     window.addEventListener('keydown', escape)
@@ -126,7 +122,8 @@ function App() {
   }, [])
 
   if (!snapshot) return <div className="loading">正在连接本地实验台…</div>
-  const { page, agent } = snapshot
+  const { routes, agent } = snapshot
+  const page = snapshot
   const busy = !!agent?.running
   const aiMode = busy || (!scriptMode && !running)
   const label = agent?.model === 'deepseek-flash' ? 'DeepSeek V4.1 Flash' : agent?.model || 'DeepSeek'
@@ -143,19 +140,20 @@ function App() {
     setTask(text)
     setScriptMode(false)
     try {
-      await post('task', { task: text, version: snapshot!.version, client: clientId.current })
+      await idle()
+      await agentPost('task', { task: text, version: snapshot!.version })
     } catch (e) { notify((e as Error).message) }
   }
 
   async function stopTask() {
-    try { await post('stop') } catch { notify('停止失败，请检查连接') }
+    try { await agentPost('stop') } catch { notify('停止失败，请检查连接') }
   }
 
-  async function send(command: string, source = '控制台') {
+  async function send(command: PageRequest, source = '控制台', base?: number) {
     if (!connected || !snapshot) return notify('连接中断，正在重新连接')
     if (running) stop()
     try {
-      const result = await dispatch(command, source)
+      const result = await dispatch(command, source, base)
       if (source !== '控制台' && result.message.startsWith('已新增')) notify(result.message)
     } catch (error) {
       notify((error as Error).message)
@@ -175,33 +173,31 @@ function App() {
     setRunning(true)
     try {
       let version = snapshot!.version
-      const step = async (command: string) => {
+      let doc = parseReferences(snapshot!.markdown)
+      const step = async (command: PageRequest | unknown[]) => {
         if (id !== playback.current) throw Error('已停止')
-        const result = await post('ui-action', { version, command, source: '示例' })
+        const input = typeof command === 'string' ? { command } : Array.isArray(command) ? { actions: command } : command
+        const result = await post('action', { version, view: doc.view, ...input, source: '示例' })
         version = result.version
         await new Promise(resolve => setTimeout(resolve, 730))
-        return result.page
+        doc = parseReferences(result.markdown.split('\n\n').slice(1).join('\n\n'))
+        return doc.markdown
       }
-      const first = await step('open("/users")')
-      if (first.kind !== 'list') return
+      await step('open("/users")')
       if (demo === 'orders') {
-        const target = first.rows.find(r => r.id === 101)
-        const link = target?.actions.find(c => c.label === '订单')
-        if (!link) throw Error('当前页未找到用户 101')
-        await step('click(' + link.ref + ')')
+        await step(['#101/订单'])
       } else if (demo === 'toggle') {
-        const list = await step('fill(' + first.toolbar[0].ref + ', "101")')
-        if (list.kind !== 'list') return
-        const target = list.rows.find(u => u.id === 101)
-        if (!target) throw Error('未找到用户 101')
-        const confirm = await step('click(' + target.actions[1].ref + ')')
-        if (confirm.kind !== 'confirm' || confirm.target !== 101) throw Error('确认对象已变化')
-        await step('click(' + confirm.submit.ref + ')')
+        const list = await step({ fields: { query: '101' } })
+        const verb = /^101 .*?\[(启用|禁用)\]\(click:/m.exec(list)?.[1]
+        if (!verb) throw Error('未找到用户 101')
+        const confirm = await step(['#101/' + verb])
+        if (!confirm.includes('ID 101）')) throw Error('确认对象已变化')
+        await step(['确认' + verb])
         await step('back()')
       } else if (demo === 'filter') {
-        await step('fill(' + first.toolbar[1].ref + ', "禁用")')
+        await step({ fields: { status: '禁用' } })
       } else {
-        if (first.next) await step('click(' + first.next.ref + ')')
+        await step(['下一页'])
       }
       await step('read()')
       if (playback.current === id) notify('示例执行完成')
@@ -215,7 +211,7 @@ function App() {
     setModal('')
     try {
       await idle()
-      await post(path)
+      await clear(path)
       notify(path === 'reset' ? '演示环境已重置' : '记录与统计已清空')
     } catch { notify('请求失败，请检查本地服务') }
   }
@@ -223,20 +219,15 @@ function App() {
     return <Expand name={name} expanded={expanded === name} toggle={() => setExpanded(expanded ? '' : name)}/>
   }
   const help = () => setModal('help')
-  const firstUser = page.path === '/users' && page.kind === 'list' ? page.rows.find(u => u.id === 101) : undefined
-  const profile = firstUser?.cells[0]
-  const target = firstUser && profile && typeof profile !== 'string' && profile.kind === 'profile'
-    ? firstUser.actions[1].label + '用户「' + profile.name + '」' : '切换用户 101 的状态'
   return <>
     <nav><div className="wrap">
       <img src="/mark.svg" alt="" width="34"/><strong>AI-GUI</strong><span className="brand-label">交互实验台</span>
       <div className="page-nav">
-        {paths.map(path => {
-          const Icon = pageIcons[path]
+        {Object.keys(routes).map(path => {
+          const Icon = pageIcons[path as keyof typeof pageIcons]
           const active = page.path === path
-          const link = page.kind === 'menu' ? page.navigation.find(c => c.path === path)
-            : page.navigation?.find(c => c.label === routes[path]) ?? (page.kind === 'list' ? page.toolbar.find(c => c.label === routes[path]) : undefined)
-          const hint = link && controlHint(link)
+          const link = page.navigation?.find(item => item.path === path)?.link
+          const hint = link?.hint
           return <button key={path} aria-current={active ? 'page' : undefined}
             disabled={!connected || busy || running || !page.navigation || !!hint || (active && page.kind !== 'list')}
             title={!page.navigation ? '请先退出当前表单或弹窗' : hint}
@@ -263,15 +254,15 @@ function App() {
           <div className="select mode">
             <select aria-label="任务模式" value={aiMode ? 'model' : 'script'} disabled={busy || running}
               onChange={e => setScriptMode(e.target.value === 'script')}>
-              <option value="model">{label}</option>
+              <option value="model">{agentConnected ? label : "Agent 未连接"}</option>
               <option value="script">脚本回放</option>
             </select><ChevronDown size={15}/>
           </div>
           {aiMode ? <AgentPrompt task={task} setTask={setTask} examples={[menuTask, ...examples]}
-            placeholder="输入任务，例如：把张三的角色改成编辑员" busy={busy} connected={connected}
+            placeholder="输入任务，例如：把张三的角色改成编辑员" busy={busy} connected={connected && agentConnected}
             requestTask={requestTask} stop={stopTask}/> : <>
           <div className="select"><select aria-label="选择示例任务" value={demo} disabled={running} onChange={e => setDemo(e.target.value)}>
-            <option value="toggle">{running && demo === 'toggle' ? '切换用户 101 的状态' : target}</option>
+            <option value="toggle">切换用户 101 的状态</option>
             <option value="orders">跨页查询用户 101 的订单</option>
             <option value="filter">筛选已禁用用户</option>
             <option value="next">查看第二页用户</option>
@@ -293,24 +284,12 @@ function App() {
             <button className="source-link" onClick={() => setModal('source')}><CodeXml size={15}/>页面逻辑</button>{expand('人类视图')}</header>
           {layout === 'iframe' && page.kind !== 'menu'
             ? <iframe className="business-iframe" title={page.pageTitle} src="/frame-view"/>
-            : <Human key={page.path} page={page} send={command => send(command, '人类')} hover={hover} onHover={onHover}/>}
+            : <ServerView send={send} hover={hover} onHover={onHover}/>}
         </section>
         <section className="panel ai" hidden={!!expanded && expanded !== 'AI 视图'}>
           <AgentView snapshot={snapshot} send={send} hover={hover}
             onHover={onHover} expand={expand('AI 视图')} notify={notify}>
-            <div className="select layout-select">
-              <select aria-label="MDX 渲染位置" value={renderMode} disabled={busy || running} onChange={e => {
-                const mode = e.target.value === 'client' ? 'client' : 'server'
-                if (mode === renderMode) return
-                const url = new URL(window.location.href)
-                url.searchParams.set('render', mode)
-                window.history.replaceState(null, '', url)
-                setRenderMode(mode)
-              }}>
-                <option value="server">服务端</option>
-                <option value="client">客户端</option>
-              </select><ChevronDown size={13}/>
-            </div>
+            <span>服务端渲染</span>
             <button className="source-link" onClick={() => setModal('template')}>MDX 模板</button>
           </AgentView>
         </section>
@@ -325,4 +304,4 @@ function App() {
   </>
 }
 
-createRoot(document.getElementById('root')!).render(window.location.pathname === '/frame-view' ? <FrameView Human={Human}/> : <App/>)
+createRoot(document.getElementById('root')!).render(window.location.pathname === '/frame-view' ? <FrameView/> : <App/>)

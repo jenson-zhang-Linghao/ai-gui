@@ -3,7 +3,7 @@ import { DefaultField, DraftInput, type HumanFieldRenderers, type HumanActionPro
 import { registry, lookup, type Components, type ComponentNode, type HumanComponentProps } from '../components/tree.js'
 import React, { useEffect, useState, useRef } from 'react'
 import { type LucideIcon, LayoutGrid, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, X, ShieldAlert, UserRound, Check, Minus, Trash2, CircleCheck } from 'lucide-react'
-import { controlAction, type Cell, type Control, type Page, type ModalRow } from '../components/index.js'
+import { controlAction, isSubmit, visibleControls, type Cell, type Control, type Page, type ModalRow } from '../components/index.js'
 
 type Theme = {
   components?: Components
@@ -18,6 +18,8 @@ type Theme = {
 
 type Send = (command: string) => void | Promise<void>
 const click = (c: Control) => 'click(' + c.ref + ')'
+const submit = (command: string) => ({ name: 'command', value: command, type: 'submit' as const })
+const fieldName = (c: Control) => 'fields.' + c.name
 const fill = (c: Control, value: string) => 'fill(' + c.ref + ', ' + JSON.stringify(value) + ')'
 
 function inputState(c: Control) {
@@ -34,7 +36,8 @@ function Field({ c, send, theme }: { c: Control; send: Send; theme: Theme }) {
   if (!c.field) return <LegacyField c={c} send={send}/>
   const Render = theme.fields?.[c.field.type] ?? DefaultField
   const available = isAvailable(c)
-  const input = <Render field={c.field} value={c.value ?? ''} {...inputState(c)} disabledOptions={c.disabledOptions}
+  const input = <Render name={fieldName(c)} field={c.field} value={c.value ?? ''} {...inputState(c)} disabledOptions={c.disabledOptions}
+    clearButton={available && !c.field.required ? submit(fill(c, '')) : undefined}
     setValue={value => {
       const text = value == null ? '' : String(value)
       if (available && !optionReason(c, text)) return send(fill(c, text))
@@ -45,15 +48,15 @@ function Field({ c, send, theme }: { c: Control; send: Send; theme: Theme }) {
 
 function LegacyField({ c, send }: { c: Control; send: Send }) {
   if (c.options) return <div className="select">
-    <select disabled={!isAvailable(c)} aria-label={c.label} value={c.value} onChange={e => send(fill(c, e.target.value))}>
+    <select name={fieldName(c)} disabled={!isAvailable(c)} aria-label={c.label} value={c.value} onChange={e => send(fill(c, e.target.value))}>
       {c.options.map(o => <option value={o} key={o} disabled={!!optionReason(c, o)} title={optionReason(c, o)}>{o === '全部' ? '全部' + c.label : o}</option>)}
     </select><ChevronDown size={14}/>
   </div>
-  return <DraftInput {...inputState(c)} label={c.label} value={c.value ?? ''} required={c.required} setValue={value => send(fill(c, value))}/>
+  return <DraftInput name={fieldName(c)} {...inputState(c)} label={c.label} value={c.value ?? ''} required={c.required} setValue={value => send(fill(c, value))}/>
 }
 
 export type HumanProps = {
-  page: Page; send?: Send; hover?: number; onHover?: (ref?: number) => void
+  page: Page; server?: boolean; send?: Send; hover?: number; onHover?: (ref?: number) => void
 }
 
 export function createHuman(theme: Theme = {}) {
@@ -62,17 +65,19 @@ export function createHuman(theme: Theme = {}) {
 }
 export const Human = createHuman()
 
-function View({ page, send = () => {}, hover, onHover, theme }: HumanProps & { theme: Theme }) {
+function View({ page, server, send = () => {}, hover, onHover, theme }: HumanProps & { theme: Theme }) {
   function link(c: Control) {
     const hint = controlHint(c)
     const state = controlState(c)
-    return { ...(hint ? { title: hint, 'aria-description': hint, 'data-state': state,
+    return { 'data-commit': server && isSubmit(page, c) || undefined,
+      ...(hint ? { title: hint, 'aria-description': hint, 'data-state': state,
       'aria-busy': state === 'busy' || undefined, 'aria-disabled': state !== 'readOnly' || undefined,
       ...(controlAction(c) === 'click' && { disabled: true }) } : {}),
+      ...(server && controlAction(c) === 'click' ? submit(click(c)) : {}),
       'data-ref': c.ref, 'data-linked': hover === c.ref || undefined,
       onMouseEnter: () => onHover?.(c.ref), onMouseLeave: () => onHover?.() }
   }
-  if (page.kind === 'tree') return <div className="gui-tree" data-path={page.path}>
+  if (page.kind === 'tree') return <div className="gui-tree" data-path={page.path} data-submit={visibleControls(page).find(c => isSubmit(page, c))?.ref}>
     <Nodes nodes={page.children} theme={theme} send={send} link={link}/>
   </div>
   if (page.kind === 'menu') return <div className="feature-menu">
@@ -87,14 +92,15 @@ function View({ page, send = () => {}, hover, onHover, theme }: HumanProps & { t
   </div>
   if (page.kind !== 'list' && (page.presentation || page.rows?.length)) {
     return <div className="dialog-stage">
-      {page.background && <div className="dialog-background" inert aria-hidden="true">
-        <View theme={theme} page={page.background}/>
-      </div>}
+      {page.background && <fieldset className="dialog-background" disabled inert aria-hidden="true">
+        <View theme={theme} server={server} page={page.background}/>
+      </fieldset>}
       <RowDialog theme={theme} key={page.title} page={page} send={send} link={link}/>
     </div>
   }
   if (page.kind !== 'list') {
-    return <form className="editor" onSubmit={e => { e.preventDefault(); if (isAvailable(page.submit)) send(click(page.submit)) }}>
+    const Editor = server ? 'div' : 'form'
+    return <Editor className="editor" data-submit={page.submit.ref} onSubmit={e => { e.preventDefault(); if (isAvailable(page.submit)) send(click(page.submit)) }}>
       <div className={'dialog-icon ' + (page.kind === 'confirm' ? 'warn' : '')}>
         {page.kind === 'confirm' ? <ShieldAlert/> : <UserRound/>}
       </div>
@@ -105,16 +111,16 @@ function View({ page, send = () => {}, hover, onHover, theme }: HumanProps & { t
         <button type="button" {...link(page.cancel)} onClick={() => send(click(page.cancel))}>{page.cancel.label}</button>
         <button className={page.submit.danger ? 'danger' : 'primary'} {...link(page.submit)}>{page.submit.label}</button>
       </div>
-    </form>
+    </Editor>
   }
   return <div className="data-list" data-path={page.path}>
-    <div className="filters">
+    <div className="filters" data-submit={page.toolbar.find(c => isSubmit(page, c))?.ref}>
       {page.toolbar.map(c => c.field ?
         <label key={c.id ?? c.ref} {...link(c)}>{c.label}<Field theme={theme} c={c} send={send}/></label> :
         c.type === 'text' ?
         <div key={c.id ?? c.ref} className="search" {...link(c)}>
           <Search size={16}/><Field theme={theme} c={c} send={send}/>
-          {c.value && <button disabled={!isAvailable(c)} className="plain" aria-label="清空搜索" onClick={() => send(fill(c, ''))}><X size={14}/></button>}
+          {c.value && <button disabled={!isAvailable(c)} className="plain" {...submit(fill(c, ''))} aria-label="清空搜索" onClick={() => send(fill(c, ''))}><X size={14}/></button>}
         </div> : c.type === 'quantity' ?
         <div key={c.id ?? c.ref} {...link(c)}><Stepper c={c} name={c.label} send={send}/></div> : c.type === 'select' ?
         <div key={c.id ?? c.ref} {...link(c)}><Field theme={theme} c={c} send={send}/></div> :
@@ -170,15 +176,15 @@ function Stepper({ c, name, send }: { c: Control; name: string; send: Send }) {
     send(fill(c, String(next)))
   }
   return <div className="stepper">
-    <button type="button" aria-label={'减少' + name} disabled={!isAvailable(c) || n <= c.min!} onClick={() => update(n - 1)}><Minus size={13}/></button>
-    <input {...inputState(c)} aria-label={name + '数量'} inputMode="numeric" value={text}
+    <button {...submit(fill(c, String(n - 1)))} aria-label={'减少' + name} disabled={!isAvailable(c) || n <= c.min!} onClick={() => update(n - 1)}><Minus size={13}/></button>
+    <input name={fieldName(c)} {...inputState(c)} aria-label={name + '数量'} inputMode="numeric" value={text}
       onFocus={e => e.target.select()} onBlur={() => setText(c.value!)}
       onChange={e => {
         const value = e.currentTarget.value
         if (!value) return setText('')
         if (/^\d+$/.test(value) && Number(value) >= c.min! && Number(value) <= c.max!) update(Number(value))
       }}/>
-    <button type="button" aria-label={'增加' + name} disabled={!isAvailable(c) || n >= c.max!} onClick={() => update(n + 1)}><Plus size={13}/></button>
+    <button {...submit(fill(c, String(n + 1)))} aria-label={'增加' + name} disabled={!isAvailable(c) || n >= c.max!} onClick={() => update(n + 1)}><Plus size={13}/></button>
   </div>
 }
 
@@ -196,7 +202,7 @@ function Nodes({ nodes, theme, send, link }: {
         const Render = theme.actions[node.operation]
         const blocked = !isAvailable(node)
         return <fieldset className="gui-blocked" key={key} {...link(node)} disabled={blocked}>
-          <Render name={node.operation} label={node.label} disabled={blocked} busy={!!node.busy}
+          <Render buttonProps={submit(click(node))} name={node.operation} label={node.label} disabled={blocked} busy={!!node.busy}
             danger={node.danger} execute={() => { if (!blocked) send(click(node)) }}/>
           <Hint control={node}/>
         </fieldset>
@@ -228,6 +234,7 @@ function Nodes({ nodes, theme, send, link }: {
         return <fieldset className="gui-custom gui-blocked" key={node.name + ':' + (node.props.id ?? index)}
           {...c && link(c)} disabled={blocked}>
           <Render {...node.props}
+            inputName={c && fieldName(c)} buttonProps={c && c.type === 'button' ? submit(click(c)) : undefined}
             click={() => { if (!blocked && c?.type === 'button') send(click(c)) }}
             fill={value => { if (!blocked && c?.type === 'text') send(fill(c, value)) }}/>
           {c && <Hint control={c}/>}
@@ -249,7 +256,7 @@ function RowDialog({ page, send, link, theme }: { theme: Theme; page: DialogPage
     el.focus({ preventScroll: true })
   }, [])
   return <div className={standalone ? "draft-page" : "modal-veil"}>
-    <div role={standalone ? "region" : "dialog"} tabIndex={-1} ref={modal} aria-label={page.title} aria-modal={standalone ? undefined : true}
+    <div role={standalone ? "region" : "dialog"} tabIndex={-1} ref={modal} data-cancel={page.cancel.ref} data-submit={page.kind === 'form' ? page.submit.ref : undefined} aria-label={page.title} aria-modal={standalone ? undefined : true}
       className={'dialog-modal' + (page.parent ? ' nested' : '')}
       onKeyDown={e => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel() }
@@ -263,7 +270,7 @@ function RowDialog({ page, send, link, theme }: { theme: Theme; page: DialogPage
       <div className="dialog-top">
         <div className="modal-icon"><Icon size={19}/></div>
         <div><h2>{page.title}</h2><p>{page.description}</p></div>
-        <button className="icon" disabled={!isAvailable(page.cancel)} aria-label={standalone ? "取消新增" : "关闭弹窗"} onClick={cancel}><X/></button>
+        <button className="icon" {...submit(click(page.cancel))} disabled={!isAvailable(page.cancel)} aria-label={standalone ? "取消新增" : "关闭弹窗"} onClick={cancel}><X/></button>
       </div>
       <div className="dialog-body">
         {page.fields.map(c => <label key={c.id ?? c.ref} {...link(c)}>{c.label}<Field theme={theme} c={c} send={send}/><Hint control={c}/></label>)}
@@ -286,7 +293,7 @@ function RowDialog({ page, send, link, theme }: { theme: Theme; page: DialogPage
           return <div className={'dialog-row ' + (row.style || '') + (row.selected ? ' selected' : '')} key={i}>
             {ItemIcon && row.style === 'item' && <>
               <button className="dialog-check" aria-label={'选择' + row.title} aria-pressed={!!row.selected}
-                disabled={!qty || !isAvailable(qty)} onClick={() => qty && send(fill(qty, row.selected ? '0' : '1'))}>
+                {...qty && submit(fill(qty, row.selected ? '0' : '1'))} disabled={!qty || !isAvailable(qty)} onClick={() => qty && send(fill(qty, row.selected ? '0' : '1'))}>
                 {row.selected && <Check size={13}/>}
               </button>
               <span className="item-icon"><ItemIcon size={18}/></span>
@@ -294,7 +301,7 @@ function RowDialog({ page, send, link, theme }: { theme: Theme; page: DialogPage
             {(row.title || row.detail) && caption}
             {controls.map(c => {
               if (c.type === 'quantity') return <div key={c.id ?? c.ref} {...link(c)}><Stepper c={c} name={row.title} send={send}/></div>
-              if (c.field || c.type === 'text' || c.type === 'select') return <label key={c.id ?? c.ref} {...link(c)}>
+              if (c.field || c.type === 'text' || c.type === 'select') return <label key={c.id ?? c.ref} data-live={row.style === 'search' || undefined} {...link(c)}>
                 {row.style === 'search' ? <Search size={15}/> : c.label}<Field theme={theme} c={c} send={send}/>
               </label>
               const remove = c.label === '移除'

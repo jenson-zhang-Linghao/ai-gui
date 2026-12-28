@@ -43,7 +43,7 @@ export function bindings(page: Page) {
   return visibleControls(page).map(c => {
     const row = rows.get(c.ref)
     const key = JSON.stringify([page.path, page.kind, page.title, context, roles.get(c.ref) ?? row?.role,
-      row?.id ?? row?.names[0], c.type, c.field?.type, c.operation, c.id, c.label, c.danger, c.batchBoundary, c.requiresRowId])
+      row?.id ?? row?.names[0], c.type, c.field?.type, c.operation, c.name, c.id, c.label, c.danger, c.batchBoundary, c.requiresRowId])
     return { c, key, row }
   })
 }

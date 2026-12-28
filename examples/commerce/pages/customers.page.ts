@@ -1,4 +1,4 @@
-import { definePage } from 'ai-gui'
+import { definePage } from '@linghao-ai/ai-gui'
 import { nameIssue, validateName, type User } from './users.page'
 import { money, aggregate, type Order } from './order-data'
 
@@ -26,9 +26,9 @@ export function customersPage(orders: Order[]) {
         kind: 'form', target: draft.id, title: draft.id ? '编辑客户' : '新增客户',
         description: draft.id ? '客户 #' + draft.id + ' · 姓名与用户管理同步' : '保存后同步创建访客账号',
         fields: [
-          Input('姓名', draft.name, name => edit({ ...draft, name }), { required: true }),
-          Input('城市', draft.city ?? '', city => edit({ ...draft, city })),
-          Select('等级', draft.level ?? '普通', levels, level => edit({ ...draft, level })),
+          Input('姓名', draft.name, name => edit({ ...draft, name }), { name: 'name', required: true }),
+          Input('城市', draft.city ?? '', city => edit({ ...draft, city }), { name: 'city' }),
+          Select('等级', draft.level ?? '普通', levels, level => edit({ ...draft, level }), { name: 'level' }),
         ],
         submit: Button('保存', () => {
           const name = validateName(draft.name)
@@ -39,7 +39,7 @@ export function customersPage(orders: Order[]) {
           const saved = { ...draft, id, name, city }
           const users = draft.id ? state.users.map(u => u.id === id ? saved : u) : [saved, ...state.users]
           return { state: home(users), message: (draft.id ? '已更新客户 ' : '已新增客户 ') + name + ' (#' + id + ')' }
-        }, { batchBoundary: true, disabled: nameIssue(draft.name) ?? cityIssue(draft.city) }),
+        }, { id: 'customer.save', batchBoundary: true, disabled: nameIssue(draft.name) ?? cityIssue(draft.city) }),
         cancel: Button('取消', () => change({ dialog: undefined }, draft.id ? '已取消编辑，未修改客户' : '已取消新增，未保存客户')),
       })
 
@@ -49,10 +49,10 @@ export function customersPage(orders: Order[]) {
         (q.startsWith('#') ? '#' + u.id === q : [u.name, u.city ?? '', String(u.id)].some(v => v.toLowerCase().includes(q))))
       return Table({
         title: '客户列表',
-        batchHint: '用「客户名/订单」查单或「客户名/开单」。新增或编辑后可同批填写姓名、城市和等级。',
+        batchHint: '点击客户所在行的订单或开单链接。新增或编辑时一次提交姓名、城市和等级。',
         toolbar: [
-          Input('姓名、城市或 ID', state.query, query => change({ query, page: 1 }, '已搜索 ' + query)),
-          Select('等级', state.status, ['全部', ...levels], status => change({ status, page: 1 }, '客户等级 · ' + status)),
+          Input('姓名、城市或 ID', state.query, query => change({ query, page: 1 }, '已搜索 ' + query), { name: 'query' }),
+          Select('等级', state.status, ['全部', ...levels], status => change({ status, page: 1 }, '客户等级 · ' + status), { name: 'level' }),
           Button('新增客户', () => edit({ id: 0, name: '', role: '访客', status: '正常', level: '普通' })),
         ],
         data: customers,
@@ -65,7 +65,7 @@ export function customersPage(orders: Order[]) {
           } },
         ],
         actions: user => [
-          Button('编辑', () => edit(user)),
+          Button('编辑', () => edit(user), { id: 'customer.edit' }),
           Button('订单', () => ({ state, navigate: { path: '/orders', params: { userId: user.id } }, message: '查询 ' + user.name + ' 的订单' })),
           Button('开单', () => ({ state, navigate: { path: '/orders/new', params: { userId: user.id } }, message: '为 ' + user.name + ' 开单' })),
         ],

@@ -1,4 +1,4 @@
-import { defineApp, definePage } from 'ai-gui'
+import { defineApp, definePage } from '@linghao-ai/ai-gui'
 import { manifest } from './routes'
 
 function initialState() {
@@ -25,13 +25,13 @@ function list(path: '/tasks' | '/done') {
       return Table({
         title, page: state.page, pageSize: 6, onPage: page => change({ page }, '已翻页'),
         toolbar: done ? [] : [
-          Input('任务内容', state.draft, draft => change({ draft }, '已更新草稿')),
+          Input('任务内容', state.draft, draft => change({ draft }, '已更新草稿'), { name: 'title', required: true }),
           Button('添加', () => {
             const title = state.draft.trim()
             if (!title) throw Error('请填写任务内容')
             const item = { id: state.nextId, title, done: false }
             return change({ items: [item, ...state.items], page: 1, nextId: item.id + 1, draft: '' }, '已添加任务 #' + item.id)
-          }, { batchBoundary: true, disabled: !state.draft.trim() && '请填写任务内容' }),
+          }, { id: 'task.add', batchBoundary: true, disabled: !state.draft.trim() && '请填写任务内容' }),
         ],
         data: state.items.filter(item => item.done === done),
         columns: [
@@ -81,7 +81,7 @@ const plan = definePage<State>({
           ],
         })) : [Text('所有任务均已完成。')] }),
       ],
-      batchHint: pending.length ? '使用 ["#行ID/计划日期","YYYY-MM-DD"] 设置日期。' : undefined,
+      batchHint: pending.length ? '按 plannedDate.任务ID 提交日期，格式为 YYYY-MM-DD。' : undefined,
     })
   },
 })

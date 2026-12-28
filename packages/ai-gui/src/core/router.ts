@@ -85,7 +85,7 @@ export function defineApp<const R extends RouteMap, S, Bookmark = undefined>(opt
         .map((p, i) => {
           const ref = offset + i + 1
           links.set(ref, p)
-          return { type: 'button', ref, label: entries[p].title, aliases: entries[p].aliases, disabled: entries[p].disabled, busy: entries[p].busy }
+          return { type: 'button', ref, path: p, label: entries[p].title, aliases: entries[p].aliases, disabled: entries[p].disabled, busy: entries[p].busy }
         })
       if (last && (page.kind === 'list' || page.kind === 'tree')) page.previousTitle = entries[last.path].title
     }
@@ -127,6 +127,7 @@ export function defineApp<const R extends RouteMap, S, Bookmark = undefined>(opt
 
 export type Application<S> = {
   manifest: Pick<ReturnType<typeof defineRoutes>, 'knownPath' | 'markdown' | 'menuMarkdown' | 'routes'>
+    & { components?: Components }
   initial: () => S
   describe: (state: S) => PageInstance<S>
 }

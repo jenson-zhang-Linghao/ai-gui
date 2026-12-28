@@ -1,8 +1,8 @@
+import { parseLine } from '@linghao-ai/ai-gui'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createSession } from 'ai-gui/server'
-import { defineApp, definePage, defineRoutes, executeBatch, visibleControls } from 'ai-gui'
-import { browserRenderer } from 'ai-gui/react'
+import { createSession } from '@linghao-ai/ai-gui/server'
+import { defineApp, definePage, defineRoutes, executeBatch, visibleControls } from '@linghao-ai/ai-gui'
 import { tasks } from '../examples/tasks/app'
 import { commerce } from '../examples/commerce/app'
 
@@ -13,7 +13,7 @@ test('应用独立注册路由和模板，同一进程中的会话不共享状�
   assert.match(a.snapshot.markdown, /任务中心/)
   assert.doesNotMatch(a.snapshot.markdown, /订单查询|客户管理/)
   assert.doesNotMatch(shop.snapshot.markdown, /待办事项/)
-  assert.equal(a.snapshot.agent, undefined)
+  assert(!('agent' in a.snapshot))
   assert.equal((await a.execute('open("/orders")', 1, '测试')).status, 400)
   assert.equal((await shop.execute('open("/tasks")', 1, '测试')).status, 400)
   const initial = a.snapshot.version
@@ -35,16 +35,15 @@ test('应用独立注册路由和模板，同一进程中的会话不共享状�
   assert.equal(b.snapshot.page.path, '/tasks')
 })
 
-test('默认模板和应用模板都能在客户端复现，显式提交边界不依赖按钮文案', async () => {
+test('默认模板和应用模板都由服务端渲染，显式提交边界不依赖按钮文案', async () => {
   const session = createSession(tasks)
   const { snapshot } = session
-  const local = browserRenderer(new EventTarget() as EventSource, assert.fail, tasks.manifest.markdown)
   for (const path of ['/', '/done', '/tasks']) {
     await session.execute('open("' + path + '")', snapshot.version, '测试')
-    const { markdown, ...data } = snapshot
-    assert.equal(local.render(structuredClone(data)).markdown, markdown)
+    const { markdown } = snapshot
+    assert.equal(tasks.manifest.markdown(snapshot.page, snapshot.version), markdown)
     assert.equal(snapshot.page.path, path)
-    assert.equal(visibleControls(snapshot.page).length, markdown.match(/\[\d+\]/g)?.length)
+    assert.equal(visibleControls(snapshot.page).length, markdown.split('\n').flatMap(parseLine).length)
   }
   assert.match(snapshot.markdown, /添加任务/)
   const result = await executeBatch(session, snapshot.version, [['任务内容', '验收清单'], '添加', '已完成'], '测试')

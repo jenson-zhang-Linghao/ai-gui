@@ -1,28 +1,42 @@
-import { createRenderChannel, type ClientRenderer } from './client-renderer.js'
-export { createRenderChannel, type ClientRenderer }
+import { randomUUID } from 'node:crypto'
+import { referenceMarkdown, resolveDestination } from './references.js'
+import { changes, contextCodec, rebuild } from './context.js'
+import { escapeData } from './mdx/components.js'
+import { readFile } from 'node:fs/promises'
+import { documentHtml, labSnapshot } from './presentation.js'
+import { continuingRefs, formActions, nativeSubmission, type Submission } from './submission.js'
+export { labSnapshot } from './presentation.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Snapshot, Entry, Page, AgentStatus } from './model.js'
+import type { Snapshot, Entry, Page } from './model.js'
 import { executeBatch, validateActions, markdownUpdate } from './core/batch.js'
+import { bindings, sameAction } from './core/identity.js'
 import { parseCommand } from './core/runtime.js'
 import type { Application } from './core/router.js'
-import { availableControls } from './components/index.js'
+import { availableControls, isSubmit, visibleControls } from './components/index.js'
 
 export type SessionOptions = {
-  metrics?: (page: Page, markdown: string) => Snapshot['tokens']
+  html?: (page: Page, version: number) => string
+  metrics?: (page: Page, markdown: string, html: string) => Snapshot['tokens']
 }
 
-export function createSession<S>(app: Application<S>, options: SessionOptions = {}) {
+type StoredState<S> = Pick<Snapshot, 'version' | 'entries' | 'stats'> & { state: S; seq: number }
+
+export function createSession<S>(app: Application<S>, options: SessionOptions = {}, saved?: StoredState<S>) {
   const { initial, describe, manifest: { markdown } } = app
+  let html = ''
   function render(page: Page, version: number) {
     const md = markdown(page, version)
-    const tokens = options.metrics?.(page, md) ?? { html: 0, markdown: 0 }
+    const markup = options.html?.(page, version) ?? ''
+    const tokens = options.metrics?.(page, md, markup) ?? { html: 0, markdown: 0 }
+    html = markup
     return { version, page, markdown: md, tokens }
   }
-  let seq = 0
+  let seq = saved?.seq ?? 0
+  let viewId: string = randomUUID()
   const started = performance.now()
-  let state = initial()
+  let state = saved ? saved.state : initial()
   let current = describe(state)
-  const snapshot: Snapshot = { ...render(current.page, 1), entries: [], stats: { total: 0, success: 0, ms: 0 } }
+  const snapshot: Snapshot = { ...render(current.page, saved?.version ?? 1), entries: saved?.entries ?? [], stats: saved?.stats ?? { total: 0, success: 0, ms: 0 } }
 
   function record(entry: Omit<Entry, 'id' | 'time'>) {
     snapshot.entries.push({ ...entry, id: ++seq, time: Date.now() })
@@ -37,35 +51,53 @@ export function createSession<S>(app: Application<S>, options: SessionOptions = 
     Object.assign(snapshot, render(view.page, snapshot.version + 1))
     state = next
     current = view
+    viewId = randomUUID()
   }
-  async function execute(command: string, version: number, source: string, signal?: AbortSignal) {
+  async function execute(input: string | Submission, version: number, source: string, signal?: AbortSignal) {
     const start = performance.now()
-    let message: string
+    const command = typeof input === 'string' ? input : 'submit(' + JSON.stringify(input) + ')'
+    let message = ''
     let status = 200
     try {
-      const cmd = parseCommand(command)
-      function checkVersion() {
-        if (cmd.action !== 'read' && version !== snapshot.version) {
-          status = 409
-          throw Error('页面已变化，请重新读取后操作')
-        }
+      const checkVersion = () => {
+        if (version !== snapshot.version) throw Error('页面已变化，请重新读取后操作')
       }
-      checkVersion()
-      const result = await current.apply(cmd)
-      // Another client can navigate while an asynchronous handler is running.
-      if (signal?.aborted) return { status: 409, message: '任务已停止' }
-      checkVersion()
-      if (cmd.action !== 'read' && result.state !== state) commit(result.state)
-      message = result.message
+      if (typeof input !== 'string') checkVersion()
+      const commands = typeof input === 'string' ? [parseCommand(input)] : formActions(current.page, input)
+      const initial = commands.length > 1 ? bindings(current.page) : undefined
+      // Form edits use a private draft. Publish one new version only after the final handler succeeds.
+      let draft = state
+      for (const cmd of commands) {
+        if (cmd.action !== 'read') checkVersion()
+        const view = draft === state ? current : describe(draft)
+        if (initial && view !== current && 'ref' in cmd && !sameAction(initial, bindings(view.page), cmd.ref))
+          throw Error('控件已变化，请核对当前页面后重新操作')
+        if (typeof input !== 'string' && cmd.action === 'click') {
+          const controls = visibleControls(view.page)
+          const button = controls.find(c => c.ref === cmd.ref)
+          if (button && isSubmit(view.page, button) && !button.disabled && !button.busy) {
+            const missing = controls.find(c => (c.required || c.field?.required) && !c.value?.trim() && !c.disabled && !c.busy)
+            if (missing) throw Error(missing.label + '为必填项')
+          }
+        }
+        const result = await view.apply(cmd)
+        if (signal?.aborted) return { status: 409, message: '任务已停止' }
+        if (cmd.action !== 'read') {
+          checkVersion()
+          draft = result.state
+        }
+        message = result.message
+      }
+      if (commands[0].action !== 'read' && draft !== state) commit(draft)
     } catch (e) {
-      if (status === 200) status = signal?.aborted || version !== snapshot.version ? 409 : 400
+      status = signal?.aborted || version !== snapshot.version ? 409 : 400
       message = e instanceof Error ? e.message : '无法执行指令'
     }
     record({ command, message, ok: status === 200, source, ms: performance.now() - start })
     return { status, message }
   }
   function note(command: string, message: string, ok: boolean) {
-    record({ command, message, ok, source: snapshot.agent?.runtime ?? 'Agent', ms: 0, note: true })
+    record({ command, message, ok, source: '系统', ms: 0, note: true })
   }
   function clear() {
     snapshot.entries = []
@@ -81,50 +113,30 @@ export function createSession<S>(app: Application<S>, options: SessionOptions = 
     clear()
     recordInitial(start)
   }
-  recordInitial(started)
-  return { snapshot, execute, clear, reset, note, markdown }
+  if (!saved) recordInitial(started)
+  function serialize() {
+    const { version, entries, stats } = snapshot
+    const edits = changes(initial(), state)
+    return JSON.stringify({ edits, version, entries: entries.slice(-2), stats, seq })
+  }
+  return { snapshot, execute, clear, reset, note, markdown, serialize,
+    get viewId() { return viewId },
+    get html() { return html } }
 }
 
 export type AppSession = ReturnType<typeof createSession>
-export type AgentController = {
-  status: AgentStatus
-  run: (task: string, renderer?: ClientRenderer) => Promise<void>
-  stop: (reason?: string) => void
-}
 export type Middleware = (req: IncomingMessage, res: ServerResponse, next: (error?: unknown) => void) => void
 export type MiddlewareOptions = SessionOptions & {
-  agent?: (session: AppSession, publish: () => void) => AgentController
   redirects?: Record<string, string>
+  contextKey?: string
+  contextScope?: string
 }
 
-export function createMiddleware<S>(app: Application<S>, options: MiddlewareOptions = {}): Middleware {
-  const { knownPath, menuMarkdown } = app.manifest
-  const channel = createRenderChannel()
-  const clients = new Set<ServerResponse>()
-  const viewClients = new Set<ServerResponse>()
-  const session = createSession(app, options)
-  const { snapshot } = session
-  const event = (data: unknown) => 'data: ' + JSON.stringify(data) + '\n\n'
-  const clientEvent = () => event({ ...snapshot, markdown: undefined })
-  const viewEvent = () => event({ page: snapshot.page, version: snapshot.version })
-  let lastViewVersion = snapshot.version
-  function publish() {
-    const data = event(snapshot)
-    clients.forEach(client => client.write(data))
-    if (channel.clients.size) {
-      const local = clientEvent()
-      channel.clients.forEach(client => client.write(local))
-    }
-    if (lastViewVersion === snapshot.version) return
-    lastViewVersion = snapshot.version
-    if (viewClients.size) {
-      const current = viewEvent()
-      viewClients.forEach(client => client.write(current))
-    }
-  }
-  const agent = options.agent?.(session, publish)
-  if (agent) snapshot.agent = agent.status
-  return async (req, res, next) => {
+export function createMiddleware<S>(app: Application<S>, options: MiddlewareOptions = {}, local?: AppSession): Middleware {
+  const { knownPath, menuMarkdown, routes } = app.manifest
+  const codec = contextCodec(options.contextScope ?? JSON.stringify(routes), options.contextKey)
+  let fallback: SessionOptions['html']
+  const handle: Middleware = async (req, res, next) => {
     const path = req.url?.split('?')[0]
     if (req.method === 'GET' && path && options.redirects && Object.hasOwn(options.redirects, path)) {
       res.writeHead(302, { Location: options.redirects[path] })
@@ -143,104 +155,168 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
       || (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)) {
       return json({ error: '仅允许本机同源访问' }, 403)
     }
-    if (req.method === 'GET') {
-      if (path === '/ai/events' || path === '/ai/view-events') {
-        const viewOnly = path === '/ai/view-events'
-        const subscribers = viewOnly ? viewClients : clients
-        res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' })
-        if (!viewOnly && new URL(req.url!, 'http://localhost').searchParams.get('render') === 'client')
-          return channel.attach(res, clientEvent())
-        subscribers.add(res)
-        res.write(viewOnly ? viewEvent() : event(snapshot))
-        res.on('close', () => subscribers.delete(res))
-        return
+    if (!options.html && !fallback && ['/ai/view', '/ai/view-events', '/ai/ui-action'].includes(path)) {
+      try {
+        const { createHtmlRenderer, createHuman } = await import('./ssr.js')
+        fallback = createHtmlRenderer(createHuman({ components: app.manifest.components }))
       }
-      if (path === '/ai/menu' || path === '/ai/') {
-        res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
-        res.end(menuMarkdown(snapshot.page, snapshot.version))
-        return
-      }
-      if (path === '/ai/page' || path === '/ai' + snapshot.page.path) {
-        await session.execute('read()', snapshot.version, 'API')
-        publish()
-        res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8',
-          'X-Page-Version': snapshot.version })
-        res.end(snapshot.markdown)
-        return
-      }
-      if (knownPath(path.slice(3))) {
-        res.writeHead(409, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
-        res.end('当前位于 ' + snapshot.page.path + '，请先通过导航跳转。\n\n' + snapshot.markdown)
-        return
-      }
+      catch (error) { return next(error) }
     }
-    if (req.method === 'POST' && ['/ai/render', '/ai/action', '/ai/ui-action', '/ai/reset', '/ai/clear', '/ai/task', '/ai/stop'].includes(path)) {
-      if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json({ error: '请使用 application/json' }, 415)
-      let data
+    let data
+    let native = false
+    if (req.method === 'POST') {
+      if (!['/ai/action', '/ai/ui-action', '/ai/reset', '/ai/clear', '/ai/events', '/ai/view-events'].includes(path))
+        return json({ error: '未知接口' }, 404)
+      const type = req.headers['content-type']?.split(';')[0]
+      native = path === '/ai/ui-action' && type === 'application/x-www-form-urlencoded'
+      if (native && req.headers.origin !== 'http://' + req.headers.host) return json({ error: '需要同源表单' }, 403)
+      if (!native && type !== 'application/json') return json({ error: '请使用 application/json' }, 415)
       try {
         let body = ''
         req.setEncoding('utf8')
         for await (const chunk of req) {
           body += chunk
-          if (body.length > (path === '/ai/render' ? 131072 : 4096)) return json({ error: '请求过长' }, 413)
+          if (body.length > 1500000) return json({ error: '请求过长' }, 413)
         }
-        data = JSON.parse(body)
-      } catch { return json({ error: 'JSON 格式错误' }, 400) }
+        data = native ? nativeSubmission(body) : JSON.parse(body)
+      } catch { return json({ error: native ? '表单格式错误' : 'JSON 格式错误' }, 400) }
       if (!data || typeof data !== 'object' || Array.isArray(data)) return json({ error: '请求需要 JSON 对象' }, 400)
-      if (path === '/ai/render') {
-        if (data.version !== snapshot.version || !channel.receive(data.request, data.version, data.markdown))
-          return json({ error: '渲染请求已失效' }, 409)
-        return json({ version: snapshot.version })
+    }
+    // Explicitly supplied sessions are for in-process test harnesses. HTTP deployments
+    // reconstruct and discard the entire application instance with each request.
+    const input = data?.view ?? req.headers['x-ai-view']
+    let session: AppSession
+    try {
+      if (input !== undefined && typeof input !== 'string') throw Error()
+      const saved = input === undefined || local ? undefined : JSON.parse(codec.decode(input))
+      session = local ?? createSession(app, options, saved && { ...saved, state: rebuild(app.initial(), saved.edits) })
+    } catch {
+      return json({ error: '页面上下文无效，请重新打开页面' }, 409)
+    }
+    const { snapshot } = session
+    let token: string | undefined = local?.viewId ?? input
+    const view = () => token ??= codec.encode(session.serialize())
+    const document = () => referenceMarkdown(snapshot.page, snapshot.markdown, view())
+    function html() {
+      const rendered = options.html ? session.html : fallback!(snapshot.page, snapshot.version)
+      return rendered.replace(/<form\b[^>]*>/, form => form + '<input type="hidden" name="view" value="' + view() + '"/>')
+    }
+    const sendHtml = (status = 200, message = '', native = false) => {
+      const body = native ? documentHtml(snapshot.page, html(), message) : html()
+      res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'X-Page-Version': snapshot.version,
+        'Content-Security-Policy': "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'self'",
+        'X-Action-Message': encodeURIComponent(Array.from(message).slice(0, 512).join('').replace(/[\uD800-\uDFFF]/gu, '�')) })
+      res.end(body)
+    }
+    if (path === '/ai/events' || path === '/ai/view-events') {
+      const payload = path === '/ai/view-events'
+        ? { html: html(), path: snapshot.page.path, version: snapshot.version }
+        : { ...labSnapshot(snapshot, routes), markdown: document() }
+      if (req.method === 'POST') return json(payload)
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+      res.end('data: ' + JSON.stringify(payload) + '\n\n')
+      return
+    }
+    if (req.method === 'GET') {
+      if (path === '/ai/view') return sendHtml(200, '', true)
+      if (path === '/ai/view.css') {
+        try {
+          const css = await readFile(new URL('./style.css', import.meta.url))
+          res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' })
+          res.end(css)
+        } catch (error) { next(error) }
+        return
       }
-      if (path === '/ai/task') {
-        if (!agent?.status.ready) return json({ error: '未配置模型或密钥' }, 503)
-        if (agent.status.running) return json({ error: '已有任务在执行' }, 409)
-        if (data?.version !== snapshot.version) return json({ error: '页面已更新，请重试' }, 409)
-        if (typeof data.task !== 'string' || !data.task.trim() || data.task.length > 400)
-          return json({ error: '请输入 1 至 400 字的任务' }, 400)
-        const renderer = channel.renderer(data.client)
-        if (data.client !== undefined && !renderer) return json({ error: '客户端未连接' }, 409)
-        void agent.run(data.task.trim(), renderer)
-        return json({ version: snapshot.version }, 202)
+      if (path === '/ai/menu' || path === '/ai/') {
+        res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
+        res.end(snapshot.page.kind === 'menu' ? document() : menuMarkdown(snapshot.page, snapshot.version))
+        return
       }
-      if (path === '/ai/stop') {
-        agent?.stop()
-        return json({ version: snapshot.version })
+      if (path === '/ai/page' || path === '/ai' + snapshot.page.path) {
+        res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
+        res.end(document())
+        return
       }
+      if (knownPath(path.slice(3))) {
+        res.writeHead(409, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
+        res.end('当前位于 ' + snapshot.page.path + '，请先通过导航跳转。\n\n' + document())
+        return
+      }
+    }
+    if (req.method === 'POST') {
       if (path === '/ai/reset' || path === '/ai/clear') {
-        agent?.stop()
-        if (agent) Object.assign(agent.status, { calls: 0, tokens: 0, rounds: [], outcome: undefined, started: undefined })
         if (path === '/ai/reset') session.reset()
         else session.clear()
-        publish()
-        return json({ version: snapshot.version })
+        token = local?.viewId
+        return json({ version: snapshot.version, view: view() })
       }
-      const batch = path === '/ai/action' && data?.actions !== undefined
-      if (!Number.isSafeInteger(data?.version)) return json({ error: '需要 version 整数' }, 400)
+      if (!Number.isSafeInteger(data.version)) return json({ error: '需要 version 整数' }, 400)
+      if (path === '/ai/action') {
+        const stale = () => {
+          res.writeHead(409, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
+          res.end('失败 · 页面已变化，请重新读取后操作\n\n' + document())
+        }
+        if (data.version !== snapshot.version || (data.view !== undefined && data.view !== view())) return stale()
+        if (data.action !== undefined) {
+          if (data.command !== undefined || data.actions !== undefined || typeof data.action !== 'string')
+            return json({ error: '请按 Markdown 引用提交业务动作' }, 400)
+          if (data.view !== view()) return stale()
+          const link = resolveDestination(snapshot.page, data.action, data.params)
+          if (!link) return stale()
+          if (link.kind === 'click') {
+            if (data.fields !== undefined) return json({ error: 'click 不能附带表单字段' }, 400)
+            data = { version: data.version, command: 'click(' + link.ref + ')', source: data.source }
+          } else data.action = link.ref
+        } else {
+          if (data.params !== undefined || (typeof data.command === 'string' && /^\s*(click|fill)\(/.test(data.command)))
+            return json({ error: '数字编号只在客户端有效，请先解析 Markdown 引用' }, 400)
+          if (!input && data.version !== 1 && data.command !== 'read()') return stale()
+        }
+      }
+      const form = data.fields !== undefined || data.action !== undefined
+      if (form && (data.command !== undefined || data.actions !== undefined))
+        return json({ error: '表单与指令不能混用' }, 400)
+      const batch = data.actions !== undefined
       if (batch) {
         if (data.command !== undefined) return json({ error: '请仅提供 actions 或 command 之一' }, 400)
-        try { validateActions(data.actions) }
+        try {
+          validateActions(data.actions)
+          if (path === '/ai/action' && data.actions.some((step: unknown) => {
+            const value = Array.isArray(step) ? step[0] : step
+            return typeof value === 'number' || /^(?:\d+$|\[\d+\])/.test(String(value))
+          })) throw Error('批量操作请使用业务名称')
+        }
         catch (error) { return json({ error: (error as Error).message }, 400) }
-      } else if (typeof data.command !== 'string' || data.command.length > 256) {
+      } else if (!form && (typeof data.command !== 'string' || data.command.length > 256)) {
         return json({ error: '需要 command 字符串或 actions 数组' }, 400)
       }
-      const base = { markdown: snapshot.markdown, version: snapshot.version }
+      const before = snapshot.page
+      const base = { markdown: document(), version: snapshot.version }
       const source = ['人类', '控制台', '示例', 'AI 视图'].includes(data.source) ? data.source : 'API'
-      const read = !batch && data.command.trim() === 'read()'
-      if (!read && data.version === snapshot.version) agent?.stop('已切换为手动操作')
-      const result = batch ? await executeBatch(session, data.version, data.actions, source, undefined, publish)
-        : await session.execute(data.command, data.version, source)
+      const read = !form && !batch && data.command.trim() === 'read()'
+      // A disconnected HTTP client must not commit an unfinished asynchronous form.
+      const request = new AbortController()
+      res.once('close', () => request.abort())
+      if (res.destroyed) request.abort()
+      const result = batch ? await executeBatch(session, data.version, data.actions, source, request.signal)
+        : await session.execute(form ? { fields: data.fields === undefined ? {} : data.fields, action: data.action } : data.command,
+          data.version, source, request.signal)
       const { status, message } = result
-      publish()
+      token = local?.viewId
       if (path === '/ai/action') {
         const completed = 'receipts' in result && Array.isArray(result.receipts) ? result.receipts.length : Number(status === 200)
-        const frame = markdownUpdate(base, snapshot, data.delta !== true || read || status !== 200 || snapshot.page.kind === 'confirm')
+        const frame = markdownUpdate(base, { markdown: document(), version: snapshot.version }, data.delta !== true || read || status !== 200 || snapshot.page.kind === 'confirm')
         res.writeHead(status, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version,
           'X-Base-Version': base.version, 'X-Page-Mode': frame.mode, 'X-Actions-Completed': completed })
-        res.end((status === 200 ? '成功' : '失败') + ' · ' + message + '\n\n' + frame.markdown)
-      } else json({ ok: status === 200, message, version: snapshot.version, page: snapshot.page }, status)
+        res.end((status === 200 ? '成功' : '失败') + ' · ' + escapeData(message) + '\n\n' + frame.markdown)
+      } else {
+        if (status === 200 && !batch && !form && data.command.startsWith('fill(') && snapshot.version === data.version + 1)
+          res.setHeader('X-Continuing-Refs', continuingRefs(before, snapshot.page).join(','))
+        sendHtml(status, message, native)
+      }
       return
     }
     json({ error: '未知接口' }, 404)
   }
+  return (req, res, next) => Promise.resolve(handle(req, res, next)).catch(next)
 }

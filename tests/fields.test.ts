@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { controlAction, defineApp, definePage, defineRoutes, executeBatch, visibleControls,
-  type FieldDefinition, type FieldValue } from 'ai-gui'
-import { createHuman } from 'ai-gui/react'
-import { createSession } from 'ai-gui/server'
+  type FieldDefinition, type FieldValue } from '@linghao-ai/ai-gui'
+import { createHuman } from '@linghao-ai/ai-gui/react'
+import { createSession } from '@linghao-ai/ai-gui/server'
 import { tasks } from '../examples/tasks/app'
 import { PlannedDate } from '../examples/tasks/date-picker'
 
@@ -72,7 +72,7 @@ test('人类控件、AI 文本可以分别替换，编号、约束和业务处�
   const copy = JSON.parse(JSON.stringify(page))
   assert.equal(defineRoutes(entries).markdown(copy, version), markdown)
   const changed = defineRoutes(entries, { aiFields: { date: () => '等待填写[99]' } }).markdown(copy, version)
-  assert.match(changed, /\[1\]配送日期 = 等待填写.*YYYY-MM-DD.*必填/)
+  assert.match(changed, /\[deliveryDate:date\] 配送日期 = "" .*YYYY-MM-DD.*必填.*等待填写/)
   assert.doesNotMatch(changed, /\[99\]/)
   assert.deepEqual(visibleControls(copy).slice(0, 7).map(controlAction), ['fill','fill','fill','fill','fill','fill','click'])
   const html = renderToStaticMarkup(createElement(createHuman(), { page: copy }))
@@ -100,7 +100,7 @@ test('日期选择与清空共用一个业务字段，AI 直接填值，快照�
   assert.equal(controls[0].field?.name, 'plannedDate')
   assert.equal(controls[1].operation, 'complete')
   assert.doesNotMatch(JSON.stringify(snapshot.page), /DatePicker|PlannedDate|renderHuman|renderAI/)
-  assert.match(snapshot.markdown, /\[1\]计划日期 = 2028-02-29.*YYYY-MM-DD/)
+  assert.match(snapshot.markdown, /\[plannedDate\.1:date\] 计划日期 = 2028-02-29.*YYYY-MM-DD/)
   assert.doesNotMatch(snapshot.markdown, /清空计划日期|选择月份/)
   const Human = createHuman({ fields: { date: PlannedDate } })
   const html = renderToStaticMarkup(createElement(Human, { page: snapshot.page }))
@@ -108,7 +108,7 @@ test('日期选择与清空共用一个业务字段，AI 直接填值，快照�
   assert.equal(html.match(/data-ref=/g)?.length, 4)
   const v = snapshot.version
   assert.equal((await session.execute('fill(1, "")', v, '测试')).status, 200)
-  assert.match(snapshot.markdown, /\[1\]计划日期 = 未安排/)
+  assert.match(snapshot.markdown, /\[plannedDate\.1:date\] 计划日期 = "".*未安排/)
   assert.equal((await session.execute('fill(1, "2028-02-29")', v, '测试')).status, 409)
   assert.equal((await executeBatch(session, snapshot.version, ['#2/complete'], '测试')).status, 200)
   assert.doesNotMatch(snapshot.markdown, /核对下周日程/)

@@ -1,8 +1,10 @@
+import { agentFor } from './agent-fixture'
+import { parseLine } from '@linghao-ai/ai-gui'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSession, createAgent } from '../examples/commerce/server'
-import { config, scripted, operate, call, report } from './pi-stream'
-import { executeBatch, markdownUpdate, validateActions, type Action, visibleControls } from 'ai-gui'
+import { createSession } from '../examples/commerce/server'
+import { config, scripted, click, call, report } from './pi-stream'
+import { executeBatch, markdownUpdate, validateActions, type Action, visibleControls } from '@linghao-ai/ai-gui'
 
 function setup() {
   const session = createSession()
@@ -10,7 +12,7 @@ function setup() {
   const run = async (...actions: Action[]) => {
     const result = await executeBatch(session, snapshot.version, actions, '测试')
     assert.equal(result.status, 200, result.message)
-    assert.deepEqual([...snapshot.markdown.matchAll(/\[(\d+)\]/g)].map(m => Number(m[1])), visibleControls(snapshot.page).map(c => c.ref))
+    assert.deepEqual(snapshot.markdown.split('\n').flatMap(parseLine).map(t => t.kind === 'field' ? t.name : t.ref), visibleControls(snapshot.page).map(c => c.name ?? c.ref))
     return snapshot.markdown
   }
   return { session, snapshot, run }
@@ -30,7 +32,7 @@ test('新增客户同步账号，开单暂存，核对后统计更新，取消�
   assert.equal(result.receipts.length, 9)
   assert.equal(snapshot.page.kind, 'confirm')
   assert.match(snapshot.markdown, /应付合计 ¥577.00/)
-  assert.match(await run('确认创建'), /#1019 .*小林 ¥577.00 待付款/)
+  assert.match(await run('确认创建'), /#1019 .*\[小林\]\(click:\d+\) ¥577.00 待付款/)
   assert.equal(snapshot.page.path, '/orders')
   const stats = await run('经营统计')
   assert.match(stats, /有效订单 17 笔 · 已收款 ¥2478.00 · 待收款 ¥1403.00/)
@@ -86,26 +88,27 @@ test('增量按行可无损重建页面，切换页面、显式读取或确认�
   assert.equal(markdownUpdate(base, snapshot).mode, 'full')
 })
 
-test('跨页批次只回传最终页面，确认提交后用回执', async () => {
+test('跨页操作必须逐页读取 Markdown，确认提交后返回最新页面', async () => {
   const { session, snapshot } = setup()
-  const agent = createAgent(session, () => {}, config, scripted([
-    operate('经营统计', ['分组', '按客户'], '张三/查订单', '#1001/发货', '确认发货'),
+  const agent = await agentFor(session, config, scripted([
+    click('经营统计'), call('submit', { fields: { group: '按客户' } }), click('张三/查订单'), click('#1001/发货'),
     call('review', { decision: 'submit', done: false }), report('done'),
   ], 5))
   await agent.run('查张三，发货')
-  assert.deepEqual(agent.status.rounds.map(r => r.mode), ['full', 'full', 'receipt'])
-  assert.equal(agent.status.rounds[0].commands.length, 4)
-  assert.match(agent.status.rounds[1].markdown, /确认发货/)
-  assert.match(agent.status.rounds[2].markdown, /#1001 已发货/)
-  assert.equal(agent.status.tokens, 15)
+  assert.deepEqual(agent.status.rounds.map(r => r.mode), ['full', 'full', 'full', 'full', 'full', 'full'])
+  assert.deepEqual(agent.status.rounds.map(r => r.commands.length), [1, 1, 1, 1, 1, 0])
+  assert.match(agent.status.rounds[3].markdown, /#1001 .*待发货/)
+  assert.match(agent.status.rounds[4].markdown, /确认发货/)
+  assert.match(agent.status.rounds[5].markdown, /#1001 .*已发货/)
+  assert.equal(agent.status.tokens, 30)
   assert.match(snapshot.markdown, /#1001 .*已发货/)
 })
 
 test('Agent 增量保留筛选、表头和编号，并可重读未变行的数据', async () => {
   const { session, snapshot, run } = setup()
   await run('客户管理')
-  const agent = createAgent(session, () => {}, config, scripted([
-    operate('张三/编辑', ['城市', '杭州']), operate('保存'), call('read_page', {}),
+  const agent = await agentFor(session, config, scripted([
+    click('张三/编辑'), call('submit', { fields: { city: '杭州' }, action: 4 }), call('read_page', {}),
     report('info', '张三和李四的城市都是杭州'),
   ]))
   await agent.run('把张三的城市改成杭州，再查李四的城市')
@@ -115,10 +118,11 @@ test('Agent 增量保留筛选、表头和编号，并可重读未变行的数�
   assert.match(delta, /等级 = "全部"/)
   assert.match(delta, /ID 姓名  等级 \/ 城市/)
   assert.match(delta, /101 张三 金卡 杭州/)
-  assert.match(delta, /未变行（仅操作）\n102 李四 \[\d+\]编辑/)
+  assert.match(delta, /未变行（仅操作）/)
+  assert.match(delta, /102 李四 \[编辑\]\(click:\d+\)/)
   assert.doesNotMatch(delta, /102 李四 银卡 杭州/)
   assert.match(agent.status.rounds[3].markdown, /102 李四 银卡 杭州/)
-  const refs = (text: string) => [...text.matchAll(/\[(\d+)\]/g)].map(m => Number(m[1])).sort((a, b) => a - b)
+  const refs = (text: string) => text.split('\n').flatMap(parseLine).map(t => t.kind === 'field' ? t.name : t.ref).sort()
   assert.deepEqual(refs(delta), refs(snapshot.markdown))
 })
 
@@ -151,7 +155,7 @@ test('跨页同名时禁止按名字猜测，列表、选客和统计只接受�
   assert.match(snapshot.markdown, /125 周云/)
   assert.doesNotMatch(snapshot.markdown, /107 周云/)
   await ambiguous('周云/开单')
-  const ref = snapshot.markdown.match(/125 周云 .*?\[(\d+)\]开单/)?.[1]
+  const ref = snapshot.markdown.match(/125 周云 .*?\[开单\]\(click:(\d+)\)/)?.[1]
   assert(ref)
   await ambiguous(Number(ref))
   await ambiguous('[' + ref + ']开单')
@@ -185,7 +189,7 @@ test('首页只列出功能，每个菜单编号可进入对应页面，返回�
   const controls = visibleControls(snapshot.page)
   assert.equal(controls.length, paths.length)
   for (const [index, c] of controls.entries()) {
-    assert(snapshot.markdown.includes('[' + c.ref + ']' + c.label + ' ' + paths[index]))
+    assert(snapshot.markdown.includes('[' + c.label + '](click:' + c.ref + ') ' + paths[index]))
     const version = snapshot.version
     await run(c.ref)
     assert.equal(snapshot.page.path, paths[index])
@@ -208,10 +212,10 @@ test('从菜单跨页查单，弹窗中只读目录不暴露错误编号或绕�
   await run('客户管理','张三/订单')
   assert.match(snapshot.markdown, /UID:101/)
   assert.match(directory(), /open\("\/stats"\)/)
-  assert.doesNotMatch(directory(), /\[\d+\]/)
+  assert.doesNotMatch(directory(), /\((?:click|submit):\d+\)/)
   await run('新增订单', '选择商品')
   assert.match(directory(), /先处理当前表单或弹窗/)
-  assert.doesNotMatch(directory(), /open\(|\[\d+\]/)
+  assert.doesNotMatch(directory(), /open\(|\((?:click|submit):\d+\)/)
   assert.equal((await session.execute('open("/")', snapshot.version, '测试')).status, 400)
   assert.equal(snapshot.page.title, '选择商品')
   await run('back','back','功能菜单')

@@ -1,6 +1,7 @@
+import { parseLine } from '@linghao-ai/ai-gui'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { definePage, parseCommand } from 'ai-gui'
+import { definePage, parseCommand } from '@linghao-ai/ai-gui'
 import { markdown } from '../examples/commerce/routes'
 import usersPage from '../examples/commerce/pages/users.page'
 const { describe, initialState } = usersPage
@@ -23,8 +24,8 @@ test('每页 Markdown 的编号与当前可用操作一一对应', async () => {
     const { page, controls, apply } = describe(s)
     assert(page.kind === 'list')
     assert.equal(page.current, i)
-    const refs = [...markdown(page, i).matchAll(/\[(\d+)\]/g)].map(m => Number(m[1]))
-    assert.deepEqual(refs, controls.map(c => c.ref))
+    const refs = markdown(page, i).split('\n').flatMap(parseLine).map(t => t.kind === 'field' ? t.name : t.ref)
+    assert.deepEqual(refs, controls.map(c => c.name ?? c.ref))
     assert.equal(!!page.prev, i > 1)
     assert.equal(!!page.next, i < 4)
     if (page.next) s = (await apply({ action: 'click', ref: page.next.ref })).state
@@ -135,7 +136,7 @@ test('独立 TS 页面可以注册异步事件并按状态切换按钮', async (
     }),
   })
   const view = page.describe(false)
-  assert.match(markdown(view.page, 1), /\[1\]开启/)
+  assert.match(markdown(view.page, 1), /\[开启\]\(click:1\)/)
   const result = await view.apply(parseCommand('click(1)'))
-  assert.match(markdown(page.describe(result.state).page, 2), /\[1\]关闭/)
+  assert.match(markdown(page.describe(result.state).page, 2), /\[关闭\]\(click:1\)/)
 })

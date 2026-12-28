@@ -1,16 +1,16 @@
 import { controlHint, optionReason } from '../components/availability.js'
 import { describeField, type AIFieldRenderers } from './fields.js'
 import { lookup, type ComponentNode, type Components } from '../components/tree.js'
-import { controlAction, isDialog, type Cell, type Control, type Page } from '../components/index.js'
+import { controlAction, isSubmit, isDialog, type Cell, type Control, type Page } from '../components/index.js'
 
-// Escape user-entered values before adding action numbers.
+// Keep user-entered values from introducing Markdown operations.
 export function escapeData(text: string) {
   return text.replace(/[\[\]<>\r\n\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
 }
 
 // A missing component occupies a whole MDX block. Remove its separator too.
 const absent = '\u0000'
-const withoutRefs = (line: string) => line.replace(/\[\d+\]/g, '')
+const withoutRefs = (line: string) => line.replace(/\[([^\]]+)\]\((?:click|submit):\d+\)/g, '$1')
 
 export function createMarkdownComponents(page: Page, version: number, base?: string, definitions: Components = [],
   aiFields: AIFieldRenderers = {}) {
@@ -36,13 +36,17 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
   }
 
   function describe(c: Control) {
-    const action = '[' + c.ref + ']' + escapeData(c.label)
-    if (c.field) return action + ' = ' + escapeData(describeField(c.field, c.value ?? '', aiFields, c))
-    if (controlAction(c) === 'click') return action
-    if (c.type === 'quantity') return action + ' = ' + c.value + ' (' + c.min + '–' + c.max + ')'
+    const label = escapeData(c.label)
+    const locked = controlHint(c) ? ':locked' : ''
+    if (controlAction(c) === 'click') return '[' + label + '](' + (isSubmit(page, c) ? 'submit' : 'click') + ':' + c.ref + ')'
+    const search = page.kind === 'form' && page.rows?.some(row => row.style === 'search' && row.controls?.includes(c))
+    const type = c.field?.type ?? (search ? 'search' : c.type === 'quantity' ? 'integer' : c.type)
+    const prefix = '[' + c.name + ':' + type + locked + '] ' + label + ' = '
+    if (c.field) return prefix + escapeData(describeField(c.field, c.value ?? '', aiFields, c))
+    if (c.type === 'quantity') return prefix + c.value + ' (整数，≥ ' + c.min + '，≤ ' + c.max + '，必填)'
     const choices = c.options?.filter(value => !optionReason(c, value))
-    const options = choices?.length ? ' (' + choices.map(escapeData).join('/') + ')' : ''
-    return action + ' = ' + escapeData(JSON.stringify(c.value)) + options + (c.required ? ' (必填)' : '')
+    const options = choices?.length ? ' (可选 ' + choices.map(v => escapeData(JSON.stringify(v))).join(' / ') + ')' : ''
+    return prefix + escapeData(JSON.stringify(c.value ?? '')) + options + (c.required ? ' (必填)' : '')
   }
 
   const list = page.kind === 'list' ? page : undefined
@@ -67,14 +71,15 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
   function Location() {
     let line = page.path + ' · v' + version
     if (dialog && (dialog.presentation === 'modal' || dialog.parent)) {
-      line += ' · 弹窗' + (dialog.parent ? ' · 上一层 ' + dialog.parent : '')
+      line += ' · 弹窗' + (dialog.parent ? ' · 上一层 ' + escapeData(dialog.parent) : '')
     }
+    if (page.kind === 'confirm') line += ' · 核对（确认=' + page.submit.ref + '，返回=' + page.cancel.ref + '）'
     return line + '\n'
   }
 
   function Menu() {
     if (page.kind !== 'menu') return absent
-    return page.navigation.map(item => '- ' + control(item) + ' ' + item.path + '\n  ' + item.description).join('\n\n') + '\n'
+    return page.navigation.map(item => '- ' + control(item) + ' ' + item.path + '\n  ' + escapeData(item.description)).join('\n\n') + '\n'
   }
 
   function Tree() {
@@ -93,7 +98,7 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
         case 'custom': {
           const text = lookup(definitions, node.name).renderAI(node.props)
           if (typeof text !== 'string' || !text.trim()) throw Error(node.name + ' 需要返回非空文本')
-          return (node.control ? '[' + node.control.ref + ']' : '') + escapeData(text) + (node.control ? status(node.control) : '')
+          return node.control ? control({ ...node.control, label: text }) : escapeData(text)
         }
       }
     }
@@ -107,7 +112,7 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
 
   function Summary({ note = '' } = {}) {
     if (!list?.summary) return absent
-    const values = list.summary.map(c => c.label + ' ' + c.value).join(' · ')
+    const values = list.summary.map(c => escapeData(c.label + ' ' + c.value)).join(' · ')
     return values + (note ? '\n' + note : '') + '\n'
   }
 
@@ -124,7 +129,7 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
         short: [identity === undefined ? '#' + entry.id : withoutRefs(cellText(identity)), ...actions].join(' '),
       }
     }))
-    return ['## ' + list.title + ' (' + list.total + ')', columns.join('  '), content || '无匹配记录', ''].join('\n')
+    return ['## ' + escapeData(list.title) + ' (' + list.total + ')', columns.join('  '), content || '无匹配记录', ''].join('\n')
   }
 
   function Pagination({ title = '分页' } = {}) {
@@ -169,7 +174,7 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
   }
 
   function BatchHint() {
-    return page.batchHint ? '批次提示 · ' + page.batchHint : absent
+    return page.batchHint ? '批次提示 · ' + escapeData(page.batchHint) : absent
   }
 
   function finish(text: string) {

@@ -1,0 +1,24 @@
+{
+  "name": "@linghao-ai/markdown-browser",
+  "version": "0.1.0",
+  "description": "Execute numbered links and forms from AI GUI Markdown over HTTP.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jenson-zhang-Linghao/ai-gui.git",
+    "directory": "packages/markdown-browser"
+  },
+  "publishConfig": { "access": "public" },
+  "files": ["dist"],
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./protocol": { "types": "./dist/protocol.d.ts", "import": "./dist/protocol.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "devDependencies": { "typescript": "5.9.3" }
+}

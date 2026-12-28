@@ -3,14 +3,16 @@ import { bindField, checkName, type ActionDefinition, type FieldDefinition, type
 import { Page as PageNode, Section, Row, Text, Badge, checkData, lookup, treeBindings,
   type TreeView, type Components, type CustomNode, type ComponentProps } from './tree.js'
 
-// Plain view data crosses the browser boundary. Handlers remain in the runtime.
+// Both server renderers share these controls. Handlers remain in the runtime.
 export type Control = FieldAvailability & OptionRestrictions & {
   ref: number
   /** Stable business identity for controls whose label and position can be reused. */
   id?: string
+  name?: string
   type: 'text' | 'select' | 'button' | 'quantity' | 'field' | 'action'
   field?: FieldSchema
   operation?: string
+  path?: string
   label: string
   value?: string
   required?: boolean
@@ -113,17 +115,17 @@ export function createComponents<S>(definitions: Components = []) {
     checkName(name)
     return register({ type: 'action', operation: name, id: name, label, danger, batchBoundary, disabled, busy }, () => onExecute())
   }
-  function Input(label: string, value: string, onChange: Effect<S>, options: FieldAvailability & { required?: boolean; id?: string } = {}) {
+  function Input(label: string, value: string, onChange: Effect<S>, options: FieldAvailability & { required?: boolean; name?: string; id?: string } = {}) {
     return register({ type: 'text', label, value, ...options }, onChange)
   }
-  function Quantity(label: string, value: number, min: number, max: number, onChange: (value: number) => Result<S>, options: FieldAvailability & { id?: string } = {}) {
+  function Quantity(label: string, value: number, min: number, max: number, onChange: (value: number) => Result<S>, options: FieldAvailability & { name?: string; id?: string } = {}) {
     return register({ type: 'quantity', ...options, label, value: String(value), min, max }, text => {
       if (!/^\d+$/.test(text) || Number(text) < min || Number(text) > max)
         throw Error(label + '须为 ' + min + ' 至 ' + max + ' 的整数')
       return onChange(Number(text))
     })
   }
-  function Select(label: string, value: string, options: string[], onChange: Effect<S>, props: FieldAvailability & OptionRestrictions & { id?: string } = {}) {
+  function Select(label: string, value: string, options: string[], onChange: Effect<S>, props: FieldAvailability & OptionRestrictions & { name?: string; id?: string } = {}) {
     return register({ type: 'select', ...props, label, value, options }, onChange)
   }
   function Button(label: string, onClick: () => Result<S>, options: boolean | Availability & { id?: string; danger?: boolean; batchBoundary?: boolean } = false) {
@@ -183,4 +185,10 @@ export function isDialog<V extends View>(view: V): view is V & DialogView {
 
 export function availableControls(view: View) {
   return visibleControls(view).filter(isAvailable)
+}
+
+export function isSubmit(page: Page, c: Control) {
+  return page.kind !== 'confirm' && controlAction(c) === 'click' &&
+    ((page.kind === 'form' && page.submit === c) || !!c.batchBoundary) &&
+    visibleControls(page).some(item => controlAction(item) === 'fill')
 }

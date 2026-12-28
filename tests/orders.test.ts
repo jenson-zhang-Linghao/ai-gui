@@ -1,8 +1,10 @@
+import { agentFor } from './agent-fixture'
+import { parseLine } from '@linghao-ai/ai-gui'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSession, createAgent } from '../examples/commerce/server'
-import { config, scripted, operate, report } from './pi-stream'
-import { visibleControls } from 'ai-gui'
+import { createSession } from '../examples/commerce/server'
+import { config, scripted, call, report } from './pi-stream'
+import { visibleControls } from '@linghao-ai/ai-gui'
 
 async function setup() {
   const session = createSession()
@@ -10,14 +12,16 @@ async function setup() {
   const run = async (cmd: string) => {
     const result = await session.execute(cmd, snapshot.version, '测试')
     assert.equal(result.status, 200, result.message)
-    const refs = [...snapshot.markdown.matchAll(/\[(\d+)\]/g)].map(m => Number(m[1]))
-    assert.deepEqual(refs, visibleControls(snapshot.page).map(c => c.ref))
+    const refs = snapshot.markdown.split('\n').flatMap(parseLine).map(t => t.kind === 'field' ? t.name : t.ref)
+    assert.deepEqual(refs, visibleControls(snapshot.page).map(c => c.name ?? c.ref))
     return snapshot.markdown
   }
   const click = (label: string, contains = '') => {
-    const line = snapshot.markdown.split('\n').find(l => l.includes(contains) && l.includes(']' + label))
+    const line = snapshot.markdown.split('\n').find(l => l.includes(contains) && l.includes('[' + label + ']('))
     assert(line, '缺少操作 ' + label)
-    const ref = line.split(']' + label)[0].split('[').at(-1)
+    const link = parseLine(line).find(t => t.kind !== 'field' && t.label === label)
+    assert(link && link.kind !== 'field')
+    const ref = link.ref
     return run('click(' + ref + ')')
   }
   await click('用户管理')
@@ -63,7 +67,7 @@ test('用户重名时用 UID 区分，新增订单并核对金额、取消及重
   await run('fill(3, "1")')
   await click('确认选择')
   await click('核对订单')
-  assert.match(await click('确认创建'), /#1019 .*张三 ¥399.00 待付款/)
+  assert.match(await click('确认创建'), /#1019 .*\[张三\]\(click:\d+\) ¥399.00 待付款/)
   await click('取消', '#1019')
   await click('确认取消')
   assert.match(await click('张三', '#1019'), /125 张三 访客/)
@@ -78,12 +82,12 @@ test('模型跨页只有任务、Markdown 与动作历史，保留来源行上�
   const session = createSession()
   await session.execute('open("/users")', session.snapshot.version, '测试')
   const inputs: string[] = []
-  const agent = createAgent(session, () => {}, config, scripted(({ messages }) => {
+  const agent = await agentFor(session, config, scripted(({ messages }) => {
     const data = JSON.stringify(messages)
     inputs.push(data)
     if (inputs.length === 1) {
-      const ref = data.match(/101 张三 .*?\[(\d+)\]订单/)
-      return operate(Number(ref?.[1]))
+      const ref = data.match(/101 张三 .*?\[订单\]\(click:(\d+)\)/)
+      return call('submit', { action: Number(ref?.[1]) })
     }
     return report('info', '管理员，3 笔订单')
   }))
@@ -120,7 +124,7 @@ test('多商品、满减与配送费用联动，二次核对后库存扣减，�
   const { run, click, snapshot, execute } = await setup()
   await click('订单', '101 张三')
   await click('新增订单')
-  assert.equal((await execute('click(' + snapshot.markdown.match(/\[(\d+)\]核对订单/)![1] + ')', snapshot.version, '测试')).status, 400)
+  assert.equal((await execute('click(' + snapshot.markdown.match(/\[核对订单\]\(submit:(\d+)\)/)![1] + ')', snapshot.version, '测试')).status, 400)
   await click('选择商品')
   await run('fill(2, "2")')
   await run('fill(3, "1")')
@@ -138,7 +142,7 @@ test('多商品、满减与配送费用联动，二次核对后库存扣减，�
   await click('核对订单')
   assert.match(await click('返回编辑'), /应付合计 ¥548.00/)
   assert.match(await click('核对订单'), /加急快递.*演示地址/)
-  assert.match(await click('确认创建'), /#1019 .*张三 ¥548.00 待付款/)
+  assert.match(await click('确认创建'), /#1019 .*\[张三\]\(click:\d+\) ¥548.00 待付款/)
   await click('详情', '#1019')
   await click('模拟付款')
   assert.match(await click('确认模拟付款'), /#1019 .*待发货/)

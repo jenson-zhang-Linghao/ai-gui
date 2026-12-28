@@ -1,42 +1,135 @@
-import { bindings, sameAction } from './core/identity.js'
-import { parseCommand } from './core/runtime.js'
-import type { Snapshot } from './model.js'
+import { prepareAction } from '@linghao-ai/markdown-browser'
+import { parseReferences, type PageRequest } from './protocol.js'
+import type { LabSnapshot, PageView } from './presentation.js'
 
-export type PageView = Pick<Snapshot, 'page' | 'version'>
+// sessionStorage is scoped to this tab and its same-origin iframe. Other tabs can branch independently.
+const key = 'ai-gui.view.v1'
+export function currentView() {
+  return typeof window === 'undefined' ? undefined : window.sessionStorage.getItem(key) ?? undefined
+}
+export function acceptView(value: string, expected: string | undefined) {
+  if (typeof window === 'undefined' || !value || expected === value) return
+  if (currentView() !== expected) throw Error('页面已变化，请重新读取后操作')
+  window.sessionStorage.setItem(key, value)
+  window.dispatchEvent(new Event(key))
+}
 
-export async function post(path: string, data = {}) {
+export function observeView<K extends 'events' | 'view-events'>(path: K,
+  receive: (data: K extends 'events' ? LabSnapshot : PageView) => void, offline: () => void) {
+  let pending: AbortController | undefined
+  let retry: number | undefined
+  async function update() {
+    pending?.abort()
+    window.clearTimeout(retry)
+    const { signal } = pending = new AbortController()
+    const view = currentView()
+    try {
+      const response = await fetch('/ai/' + path, { method: 'POST', signal,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ view }) })
+      if (signal.aborted || currentView() !== view) return
+      if (response.status === 409 && view) {
+        window.sessionStorage.removeItem(key)
+        window.dispatchEvent(new Event(key))
+        return
+      }
+      if (!response.ok) throw Error()
+      const data = await response.json()
+      if (signal.aborted || currentView() !== view) return
+      if (!view && path === 'events') {
+        const first = parseReferences(data.markdown).view
+        if (first) window.sessionStorage.setItem(key, first)
+      }
+      receive(data)
+    } catch {
+      if (signal.aborted) return
+      offline()
+      retry = window.setTimeout(update, 2000)
+    }
+  }
+  const synced = (event: StorageEvent) => { if (event.key === key) void update() }
+  window.addEventListener(key, update)
+  window.addEventListener('storage', synced)
+  void update()
+  return () => {
+    pending?.abort()
+    window.clearTimeout(retry)
+    window.removeEventListener(key, update)
+    window.removeEventListener('storage', synced)
+  }
+}
+
+type Reply = { version: number; message: string; continuing: number[] }
+type MarkdownReply = Reply & { markdown: string; html?: never }
+type HtmlReply = Reply & { html: string; markdown?: never }
+type ResponseData = MarkdownReply | HtmlReply | (Reply & { html?: never; markdown?: never })
+
+export function post(path: 'action', data?: object): Promise<MarkdownReply>
+export function post(path: 'ui-action', data?: object): Promise<HtmlReply>
+export function post(path: string, data?: object): Promise<ResponseData>
+export async function post(path: string, data = {}): Promise<ResponseData> {
+  const accept = path === 'action' ? 'text/markdown' : path === 'ui-action' ? 'text/html' : 'application/json'
+  const before = currentView()
+  if ('view' in data && before && data.view !== before) throw Error('页面已变化，请重新读取后操作')
   const response = await fetch('/ai/' + path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    headers: { 'Content-Type': 'application/json', Accept: accept },
+    body: JSON.stringify({ view: before, ...data }),
   })
-  const result = await response.json()
-  if (!response.ok) throw Error(result.error || result.message)
-  return result as PageView & { message: string }
+  const type = response.headers.get('content-type')?.split(';')[0].trim()
+  if (!response.ok && type === 'application/json') {
+    const result = await response.json()
+    throw Error(result.error || result.message || '提交失败')
+  }
+  if (type !== accept) throw Error('响应格式错误，预期 ' + accept)
+  if (type === 'application/json') {
+    const result = await response.json()
+    if (result.view) acceptView(result.view, before)
+    return { version: Number(result.version), message: '', continuing: [] as number[] }
+  }
+  const version = Number(response.headers.get('X-Page-Version'))
+  const body = await response.text()
+  if (type === 'text/markdown') {
+    const message = body.split('\n', 1)[0].replace(/^(成功|失败) · /, '')
+    if (!response.ok) throw Error(message || '提交失败')
+    const next = parseReferences(body.slice(body.indexOf('\n\n') + 2)).view
+    if (next) acceptView(next, before)
+    return { version, message, markdown: body, continuing: [] as number[] }
+  }
+  const message = decodeURIComponent(response.headers.get('X-Action-Message') ?? '')
+  if (!response.ok) throw Error(message || '提交失败')
+  const view = /name="view" value="([\w-]+)"/.exec(body)?.[1]
+  if (view) acceptView(view, before)
+  const continuing = (response.headers.get('X-Continuing-Refs') ?? '').split(',').map(Number).filter(Boolean)
+  return { version, message, html: body, continuing }
 }
 
 export function createPageActions() {
   let pending = Promise.resolve()
-  let lastEdit: { base: number; view: PageView } | undefined
-  function send(command: string, { page, version }: PageView, source: string) {
-    const edit = source === '人类' && command.startsWith('fill(')
+  let lastEdit: { base: number; version: number; refs: number[] } | undefined
+  function send(command: PageRequest, { version, markdown }: { version: number; markdown?: string }, source: string) {
     const result = pending.then(async () => {
+      if (typeof command === 'string' && command.trim().startsWith('submit(')) {
+        const json = /^submit\((.*)\)$/.exec(command.trim())?.[1]
+        if (!json) throw Error('请输入 submit(JSON 对象)')
+        const request = JSON.parse(json)
+        if (!request?.fields) throw Error('需要 fields 对象')
+        command = { fields: request.fields, action: request.action }
+      }
       const prior = lastEdit
       lastEdit = undefined
-      let requestVersion = version
-      let base = version
-      if (prior && source === '人类' && version >= prior.base && version < prior.view.version) {
-        const cmd = parseCommand(command)
-        const search = page.kind === 'form' && page.rows?.[0]?.style === 'search' ? page.rows[0] : undefined
-        const canFollow = search ? edit && 'ref' in cmd && search.controls?.some(c => c.ref === cmd.ref)
-          : edit || page.kind === 'form' || page.kind === 'tree'
-        if (!canFollow || !('ref' in cmd) || !sameAction(bindings(page), bindings(prior.view.page), cmd.ref))
-          throw Error('控件已变化，请核对当前页面后重新操作')
-        requestVersion = prior.view.version
-        base = prior.base
+      const queued = typeof command === 'string' && prior && source === '人类' && version >= prior.base && version < prior.version
+      if (queued && typeof command === 'string' && !prior.refs.includes(Number(/^(?:fill|click)\((\d+)/.exec(command)?.[1])))
+        throw Error('控件已变化，请核对当前页面后重新操作')
+      let payload: object = typeof command === 'string' ? { command } : command
+      if (source !== '人类' && markdown) {
+        const raw = markdown.replace(/^(?:成功|失败) · [^\n]*\n\n/, '')
+        payload = prepareAction(raw, version, command)
       }
-      const reply = await post('ui-action', { command, version: requestVersion, source })
-      if (edit) lastEdit = { base, view: reply }
+      const reply = await post(source === '人类' ? 'ui-action' : 'action', { ...payload, version: queued ? prior.version : version, source })
+      if (source === '人类' && typeof command === 'string' && command.startsWith('fill(')) {
+        const refs = queued ? reply.continuing.filter(ref => prior.refs.includes(ref)) : reply.continuing
+        lastEdit = { base: queued ? prior.base : version, version: reply.version, refs }
+      }
       return reply
     })
     pending = result.then(() => {}, () => {})

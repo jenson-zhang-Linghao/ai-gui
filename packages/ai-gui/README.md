@@ -1,14 +1,26 @@
-# ai-gui
+# @linghao-ai/ai-gui
 
-一份页面声明同时提供 React 界面和可操作的 Markdown。会话在服务端保存状态、运行事件处理函数，浏览器和模型通过带版本的动作访问同一页面。
+服务端用一份页面声明生成 HTML 表单和可操作的 Markdown。HTTP 客户端携带页面上下文，服务端按请求恢复状态并运行事件处理函数。
+
+## 从 0.4 升级到 0.5
+
+- 将 HTML 和 MDX 渲染移到服务端。客户端可使用 `ServerView` 展示后端生成的 HTML。
+- AI 客户端使用 `@linghao-ai/markdown-browser` 解析当前页的数字引用。向 `/ai/action` 提交业务动作与固定参数，表单字段按业务名一次发送。旧的数字点击指令不能直接提交给该 HTTP 接口。
+- 多实例部署需为业务服务配置一致的 `AI_GUI_VIEW_KEY` 和应用版本。Agent 独立运行，无需此密钥。
+
+参阅 [AIML 页面标记](https://github.com/jenson-zhang-Linghao/ai-gui/blob/main/docs/protocol/aiml.md) 和 [AISP 服务端渲染](https://github.com/jenson-zhang-Linghao/ai-gui/blob/main/docs/protocol/aisp.md)。
 
 ## 安装与运行
 
-将压缩包复制到新项目，运行 `npm install ./ai-gui-0.4.0.tgz`。包使用 ESM，内含 TypeScript 声明。核心和 Node 会话没有第三方运行时依赖。将以下代码保存为 `lamp.mjs`，运行 `node lamp.mjs`。
+```sh
+npm install @linghao-ai/ai-gui
+```
+
+包使用 ESM，内含 TypeScript 声明。核心和 Node 会话共用 `@linghao-ai/markdown-browser` 的协议模块，无需 React 或模型 SDK。将以下代码保存为 `lamp.mjs`，运行 `node lamp.mjs`。
 
 ```js
-import { defineRoutes, definePage, defineApp, executeBatch } from 'ai-gui'
-import { createSession } from 'ai-gui/server'
+import { defineRoutes, definePage, defineApp, executeBatch } from '@linghao-ai/ai-gui'
+import { createSession } from '@linghao-ai/ai-gui/server'
 
 const manifest = defineRoutes({ '/': { title: '首页' }, '/lamp': { title: '台灯' } })
 const lamp = definePage({
@@ -32,21 +44,26 @@ console.log(result.status, session.snapshot.markdown)
 
 | 入口 | 用途 | 额外依赖 |
 | --- | --- | --- |
-| `ai-gui` | 页面、路由、应用、批处理和 Markdown 增量 | 无 |
-| `ai-gui/server` | `createSession`、`createMiddleware`、SSE | Node.js，TS 项目使用 `@types/node` |
-| `ai-gui/react` | `Human`、`FrameView`、`useGuiSession` | React 19.2、lucide-react 1.91 |
-| `ai-gui/devtools` | `AgentView`、`Console`、`Metrics` | 同 React 入口 |
-| `ai-gui/style.css` | 可选的全局页面和组件样式 | 支持 CSS 的打包工具 |
-| `ai-gui/mdx` | `compileTemplate`、`escapeData` | 编译自定义模板需 @mdx-js/mdx 3.1 |
-| `ai-gui/vite` | `aiGui` 挂载开发和预览中间件，编译 .ai.mdx | Vite 7.3，编译模板需 MDX |
+| `@linghao-ai/ai-gui` | 页面、路由、应用、批处理和 Markdown 增量 | 无 |
+| `@linghao-ai/ai-gui/server` | `createSession`、`createMiddleware`、SSE | Node.js，TS 项目使用 `@types/node` |
+| `@linghao-ai/ai-gui/ssr` | `createHtmlRenderer`、`createHuman` | React、React DOM 19.2、lucide-react 1.91 |
+| `@linghao-ai/ai-gui/react` | `ServerView`、`FrameView`、`useGuiSession` | React 19.2、lucide-react 1.91 |
+| `@linghao-ai/ai-gui/devtools` | `AgentView`、`Console`、`Metrics` | 同 React 入口 |
+| `@linghao-ai/ai-gui/style.css` | 可选的全局页面和组件样式 | 支持 CSS 的打包工具 |
+| `@linghao-ai/ai-gui/mdx` | `compileTemplate`、`escapeData` | 编译自定义模板需 @mdx-js/mdx 3.1 |
+| `@linghao-ai/ai-gui/vite` | `aiGui` 挂载开发和预览中间件，编译 .ai.mdx | Vite 7.3，编译模板需 MDX |
 
-浏览器项目可安装 `react@^19.2 react-dom@^19.2 lucide-react@^1.91`，在入口引入 `import 'ai-gui/style.css'`。在 Vite 配置中从 `ai-gui/vite` 导入 `aiGui`，配置 `plugins: [aiGui({ middleware: () => createMiddleware(app) })]`。中间件仅允许本机同源 HTTP 访问。每个实例有一个共享内存会话，重启会重置状态。可按需注入 `agent` 或 `metrics`，默认关闭模型与 token 统计。
+需要 HTML 时安装 `react@^19.2 react-dom@^19.2 lucide-react@^1.91`，在入口引入 `import '@linghao-ai/ai-gui/style.css'`。在 Vite 配置中从 `@linghao-ai/ai-gui/vite` 导入 `aiGui`，配置 `plugins: [aiGui({ middleware: () => createMiddleware(app) })]`。中间件仅允许本机同源 HTTP 访问。业务服务按请求重建页面。多实例使用相同的初始化代码与 `AI_GUI_VIEW_KEY`（32 字节的 Base64 密钥），不配置时使用临时密钥。客户端携带的旧上下文可重复使用，真实写入仍需授权和幂等校验。可按需注入 `metrics` 统计用量。Agent 独立运行，通过 `GET /ai/page` 和 `POST /ai/action` 操作业务页面。
 
-默认模板已编译。Vite 中可直接导入可信的 `*.ai.mdx`，在 tsconfig 的 `types` 列表中加入 `ai-gui/mdx/types`。Node 直接运行的路由和 Vite 配置需预先用 `compileTemplate(source, path)` 生成 ESM 文件，生成代码会引用 `ai-gui/mdx/jsx-runtime`。
+`GET /ai/view` 返回带版本号的 HTML 文档，表单提交到 `POST /ai/ui-action`。后端完成校验和处理后返回新 HTML。AI 使用 `GET /ai/page` 和 `POST /ai/action` 读写 Markdown。AI 提交 `{ view, version, action: "user.save", params: { id: "101" }, fields: { role: "编辑员" } }`，原生表单自动携带隐藏的 view。外部写入需应用自己管理事务。
+
+自定义主题时从 `@linghao-ai/ai-gui/ssr` 导入 `createHuman` 和 `createHtmlRenderer`，传入 `createMiddleware(app, { html: createHtmlRenderer(createHuman(theme)) })`。纯 Node 会话可省略 HTML 渲染器。调试工具使用 `useGuiSession(onError)`，快照包含 Markdown、操作信息和日志。人类视图通过 `<ServerView send={send}/>` 独立读取 HTML。旧的客户端 MDX 模式和渲染回传接口已移除。
+
+默认模板已编译。Vite 中可直接导入可信的 `*.ai.mdx`，在 tsconfig 的 `types` 列表中加入 `@linghao-ai/ai-gui/mdx/types`。Node 直接运行的路由和 Vite 配置需预先用 `compileTemplate(source, path)` 生成 ESM 文件，生成代码会引用 `@linghao-ai/ai-gui/mdx/jsx-runtime`。
 
 ## 动作身份
 
-- `[3]` 表示当前页面上的第 3 个控件。单次写操作必须携带读取时的版本。遇到版本冲突或编号失效时重新读取快照。
+- `[role:select]` 声明参数，`[保存](submit:3)` 表示将表单和操作 3 一起提交，`[取消](click:4)` 表示点击操作 4。独立客户端可使用 `@linghao-ai/markdown-browser` 的 `MarkdownBrowser`，调用 `browser.submit(3, { role: "编辑员" })` 或 `browser.click(4)`。原有的 `@linghao-ai/ai-gui/protocol` 继续导出底层解析函数。单次写操作必须携带读取时的版本。遇到版本冲突或编号失效时重新读取快照。
 - `#7/切换` 按真实行 ID 定位。表格使用数据的 `id`，弹窗明细使用 `rowId`。名称和别名里的数字不能代替 ID。
 - 动态控件若会复用名称、类型和位置，应在最后一个选项参数中指定稳定的业务 ID，例如 `Button('保存', save, { id: 'save-draft' })`。编辑不同对象时设置弹窗的 `target`。框架无法从相同的视图数据推断回调语义已变化。
 - 批次会在确认步骤或声明了 `batchBoundary` 的动作处停止。失败前已成功的动作保留在 `receipts` 中。
@@ -56,8 +73,8 @@ console.log(result.status, session.snapshot.markdown)
 在 `definePage` 的 `render` 中，使用 `Page`、`Section`、`Row`、`Text`、`Badge` 组合视图，按需加入 `Input`、`Select`、`Quantity`、`Button` 或 `Custom`。以下示例可以单独保存为 `devices.mjs` 运行。
 
 ```js
-import { defineApp, defineComponent, definePage, defineRoutes, executeBatch } from 'ai-gui'
-import { createSession } from 'ai-gui/server'
+import { defineApp, defineComponent, definePage, defineRoutes, executeBatch } from '@linghao-ai/ai-gui'
+import { createSession } from '@linghao-ai/ai-gui/server'
 
 const status = defineComponent({
   name: 'Status', actions: [],
@@ -89,8 +106,8 @@ console.log(session.snapshot.markdown)
 ```
 
 - 每个自定义组件可声明 `actions: []`、`['click']` 或 `['fill']`。有动作时在 `Custom(name, props, handler)` 传入处理函数。多动作可在同一行组合多个控件。
-- `renderHuman` 接收组件属性及 `click()`、`fill(value)`，返回 React 可渲染内容。使用 `createHuman({ components: manifest.components })` 绑定注册表。服务端专用的业务处理函数留在页面中。
-- `renderAI` 返回非空单行文本，框架统一转义并添加编号。自定义 MDX 模板用 `<Tree />` 输出组件树，再用 `<Navigation />` 输出导航。
+- `renderHuman` 接收组件属性，返回 React 可渲染内容。原生输入框使用 `name={inputName}`，按钮使用 `<button {...buttonProps}>`。使用 `createHuman({ components: manifest.components })` 绑定注册表。服务端专用的业务处理函数留在页面中。
+- `renderAI` 返回非空单行文本，框架统一转义并生成字段或链接。自定义 MDX 模板用 `<Tree />` 输出组件树，再用 `<Navigation />` 输出导航。
 - `validate(value, props)` 在服务端处理动作之前执行，支持异步；返回 `false` 或抛错会终止当前动作。附加数据放入 `props.data`，只传可公开的 JSON。
 - 也可通过 `defineApp({ components: [...] })` 追加组件，使用返回的 `app.manifest` 渲染。自行包装页面时转发注册表，例如 `(state, components) => page.describe(state, components)`。
 - 0.2 新增 `page.kind === 'tree'`。原有列表与弹窗入口保持可用，处理联合类型的代码可用 `isDialog(page)` 判断弹窗。
@@ -100,8 +117,8 @@ console.log(session.snapshot.markdown)
 从 0.3 起，页面可使用 `Field` 描述业务值及约束，使用 `Action` 声明业务操作。服务端页面无需导入 React 或注册日期控件。以下示例可在 Node 中直接运行。
 
 ```js
-import { defineRoutes, definePage, defineApp, executeBatch } from 'ai-gui'
-import { createSession } from 'ai-gui/server'
+import { defineRoutes, definePage, defineApp, executeBatch } from '@linghao-ai/ai-gui'
+import { createSession } from '@linghao-ai/ai-gui/server'
 
 const manifest = defineRoutes({
   '/': { title: '首页' }, '/delivery': { title: '配送' },
@@ -139,16 +156,16 @@ console.log(session.snapshot.markdown)
 | `integer`、`number` | 数值 | min、max，整数还需满足安全整数范围 |
 | `boolean` | 布尔值 | 传入字符串 `"true"` 或 `"false"` |
 
-`required: true` 禁止清空。可选字段通过 `fill(编号, "")` 清空，日期、文本和枚举回调收到空字符串，数字和布尔回调收到 `null`。服务端先检查内置约束，再调用可选的 `validate(value)`，通过后才调用 `onChange`。校验支持异步，返回 `false` 或抛错都会拒绝写入。跨字段和提交时的业务校验由应用处理。
+`required: true` 禁止清空。可选字段通过 `fields` 中的空字符串清空，日期、文本和枚举回调收到空字符串，数字和布尔回调收到 `null`。服务端先检查内置约束，再调用可选的 `validate(value)`，通过后才调用 `onChange`。校验支持异步，返回 `false` 或抛错都会拒绝写入。跨字段和提交时的业务校验由应用处理。
 
-- 人类端可通过 `createHuman({ fields: { date: MyDateInput }, actions: { resetDate: MyReset } })` 替换渲染器。字段渲染器接收 `field`、当前字符串 `value`、`setValue` 及可选的 `clear`，可以组合 `ai-gui/react` 的 `DefaultField`。组件树的动作渲染器按名称注册，通过 `execute()` 触发。
-- AI 端由框架生成编号、标签、当前值和约束。使用 `defineRoutes(entries, { aiFields: { date: ({ value }) => value || '未安排' } })` 单独定制值文本。自定义输出会转义，不会增加动作编号。
-- `name` 使用以英文字母或下划线开头的稳定标识，可包含数字、点和短横线，最长 80 个字符，保留字为 `back`。批次支持名称、可见标签和行限定符，如 `#7/deliveryDate`。同一作用域内请避免重名。
+- 人类端可通过 `createHuman({ fields: { date: MyDateInput }, actions: { resetDate: MyReset } })` 替换渲染器。字段渲染器接收 `field`、当前字符串 `value`、表单控件 `name` 及可选的清空按钮属性 `clearButton`，可以组合 `@linghao-ai/ai-gui/react` 的 `DefaultField`。组件树的动作渲染器按名称注册，将 `buttonProps` 传给按钮。
+- AI 端由框架生成业务名、类型、标签、当前值和约束。行内字段自动追加 `.行ID`，例如 `plannedDate.4`。使用 `defineRoutes(entries, { aiFields: { date: ({ value }) => value || '未安排' } })` 单独定制值文本。自定义输出会转义，不会增加动作编号。
+- `name` 使用以英文字母或下划线开头的稳定标识，可包含数字、点和短横线，最长 80 个字符，保留字为 `back`。批次支持名称、可见标签和行限定符，如 `#7/deliveryDate`。同一页面最终字段名必须唯一。
 - 原有 `defineComponent`、`Custom`、`Button` 等继续可用。自定义执行器可以通过 `controlAction(control)` 判断该发出 `fill` 还是 `click`。
 
 ## 控件状态
 
-从 0.4 起，控件可以保持可见并说明当前为何不能操作。上面的配送示例恢复默认日期后，AI 会看到 `[2]恢复默认日期（暂不可用 · 已是默认日期）`。React 和 AI 面板均禁用该按钮，服务端拒绝重复执行。改变日期后，下一份快照自动恢复按钮。
+从 0.4 起，控件可以保持可见并说明当前为何不能操作。上面的配送示例恢复默认日期后，AI 会看到 `[恢复默认日期](click:2)（暂不可用 · 已是默认日期）`。React 和 AI 面板均禁用该按钮，服务端拒绝重复执行。改变日期后，下一份快照自动恢复按钮。
 
 | 属性 | 可用位置 | 示例 |
 | --- | --- | --- |

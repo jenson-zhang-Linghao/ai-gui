@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defineApp, definePage, defineRoutes, executeBatch, type Page } from 'ai-gui'
-import { createSession } from 'ai-gui/server'
-import { createPageActions } from 'ai-gui/react'
+import { defineApp, definePage, defineRoutes, executeBatch } from '@linghao-ai/ai-gui'
+import { client } from './http'
+import { createSession, createMiddleware } from '@linghao-ai/ai-gui/server'
+import { createPageActions } from '@linghao-ai/ai-gui/react'
 import { tasks } from '../examples/tasks/app'
 
 test('按 #ID 操作只认行 ID，标题里的编号不能冒充其他对象', async () => {
@@ -42,20 +43,19 @@ function dynamicForm() {
     },
   })
   const app = defineApp({ manifest, initialState: form.initialState, pages: { '/edit': form.describe } })
-  return { session: createSession(app), hits }
+  return { app, session: createSession(app), hits }
 }
 
 test('排队的取消按钮不能在表单扩展后变成提交，连续输入仍可执行', async t => {
-  const { session, hits } = dynamicForm()
-  const { snapshot } = session
-  await session.execute('open("/edit")', 1, '测试')
-  const original = { page: snapshot.page as Page, version: snapshot.version }
+  const { app, hits } = dynamicForm()
+  const request = client(createMiddleware(app))
+  await request('/ai/ui-action', { command: 'open("/edit")', version: 1 })
+  const original = { version: 2 }
   const requests: string[] = []
-  t.mock.method(globalThis, 'fetch', async (_url: string, options: RequestInit) => {
-    const { command, version, source } = JSON.parse(String(options.body))
-    requests.push(command)
-    const result = await session.execute(command, version, source)
-    return Response.json({ ...result, page: snapshot.page, version: snapshot.version }, { status: result.status })
+  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    const data = JSON.parse(String(options.body))
+    requests.push(data.command)
+    return request(url, data)
   })
   const queue = createPageActions()
   const send = (command: string) => queue.send(command, original, '人类')
@@ -63,7 +63,7 @@ test('排队的取消按钮不能在表单扩展后变成提交，连续输入�
   assert.deepEqual(hits, [])
   assert.deepEqual(results.map(r => r.status), ['fulfilled', 'fulfilled', 'rejected'])
   assert.equal(requests.length, 2)
-  await queue.send('click(4)', snapshot, '人类')
+  await queue.send('click(4)', { version: 4 }, '人类')
   assert.deepEqual(hits, ['取消'])
 })
 
@@ -109,4 +109,17 @@ test('数量选择器的行 ID 不从标题和别名推断，显式 ID 才能满
   }
   assert.equal((await executeBatch(session, version, [['#4', 5]], '测试')).status, 200)
   assert.match(session.snapshot.markdown, /数量 = 5/)
+})
+
+test('整表填写导致提交按钮移位或更换业务 ID 时，整次操作回滚', async () => {
+  const { session, hits } = dynamicForm()
+  await session.execute('open("/edit")', 1, '测试')
+  for (const value of ['展开', '切换']) {
+    const result = await session.execute({ fields: { 类型: value }, action: 2 }, 2, '测试')
+    assert.equal(result.status, 400)
+    assert.match(result.message, /控件已变化/)
+  }
+  assert.deepEqual(hits, [])
+  assert.equal(session.snapshot.version, 2)
+  assert.match(session.snapshot.markdown, /类型 = ""/)
 })

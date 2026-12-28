@@ -1,11 +1,12 @@
+import { parseLine } from '@linghao-ai/ai-gui'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { defineApp, defineComponent, definePage, defineRoutes, executeBatch, visibleControls,
-  type Components, type ComponentNode, type JsonValue } from 'ai-gui'
-import { createSession } from 'ai-gui/server'
-import { createHuman } from 'ai-gui/react'
+  type Components, type ComponentNode, type JsonValue } from '@linghao-ai/ai-gui'
+import { createSession } from '@linghao-ai/ai-gui/server'
+import { createHuman } from '@linghao-ai/ai-gui/react'
 import { tasks } from '../examples/tasks/app'
 import { manifest as taskRoutes } from '../examples/tasks/routes'
 
@@ -44,7 +45,7 @@ test('组件树按最终顺序编号，嵌套、异步、导航和双端渲染�
   assert.deepEqual(refs, [1, 2, 3, 4, 5])
   assert.match(snapshot.markdown, /### 设置/)
   assert.doesNotMatch(snapshot.markdown, /\[91\]/)
-  assert.deepEqual([...snapshot.markdown.matchAll(/\[(\d+)\]/g)].map(m => Number(m[1])), refs)
+  assert.deepEqual(snapshot.markdown.split('\n').flatMap(parseLine).map(t => t.kind === 'field' ? t.name : t.ref), visibleControls(snapshot.page).map(c => c.name ?? c.ref))
   const html = renderToStaticMarkup(createElement(createHuman(), { page: snapshot.page }))
   assert.deepEqual([...html.matchAll(/data-ref="(\d+)"/g)].map(m => Number(m[1])), refs.slice(0, -1))
   const result = await executeBatch(session, 2, [[1, '灯'], ['#7/亮度', 3], ['台灯/模式', '夜间'], 4], '测试')
@@ -103,7 +104,7 @@ test('注册仅作用于当前应用，快照可序列化，注册组件支持�
   await session.execute('open("/panel")', 1, '测试')
   const { snapshot } = session
   const page = JSON.parse(JSON.stringify(snapshot.page))
-  assert.match(snapshot.markdown, /客厅\n\[1\]开关甲/)
+  assert.match(snapshot.markdown, /客厅\n\[开关甲/)
   assert.doesNotMatch(snapshot.markdown, /\[10\]/)
   assert.equal(a.manifest.markdown(page, 2), snapshot.markdown)
   assert.match(b.manifest.markdown(page, 2), /开关乙/)
@@ -131,7 +132,7 @@ test('注册冲突、未注册组件、非 JSON 属性和非法动作在调用�
   assert.throws(() => page.describe('', [info]), /只读组件/)
 })
 
-test('任务安排的日期校验、行作用域、旧编号保护、客户端 MDX 和列表状态一致', async () => {
+test('任务安排的日期校验、行作用域、旧编号保护、服务端 MDX 和列表状态一致', async () => {
   const session = createSession(tasks)
   const { snapshot } = session
   await executeBatch(session, 1, ['任务安排'], '测试')

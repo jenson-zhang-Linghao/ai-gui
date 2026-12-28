@@ -1,11 +1,13 @@
 {
   "name": "ai-gui-examples",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build:framework": "npm run build --workspace ai-gui",
-    "pack:framework": "npm pack --workspace ai-gui",
+    "build:browser": "npm run build --workspace @linghao-ai/markdown-browser",
+    "pack:browser": "npm pack --workspace @linghao-ai/markdown-browser",
+    "build:framework": "npm run build:browser && npm run build --workspace @linghao-ai/ai-gui",
+    "pack:framework": "npm run pack:browser && npm pack --workspace @linghao-ai/ai-gui",
     "test:package": "node scripts/test-package.mjs",
     "premdx": "npm run build:framework",
     "mdx": "node scripts/compile-mdx.mjs",
@@ -15,19 +17,25 @@
     "pretest": "npm run mdx",
     "preverify:ai": "npm run mdx",
     "dev:tasks": "npm run dev -- --mode tasks --port 5174",
+    "build:agent": "npm run build:browser && node scripts/build-agent.mjs",
     "build:tasks": "npm run build -- --mode tasks",
     "preview:tasks": "npm run preview -- --mode tasks --port 4174",
-    "dev": "vite --host 127.0.0.1",
+    "dev": "node scripts/start.mjs dev",
+    "predev:business": "npm run mdx",
+    "dev:business": "vite --host 127.0.0.1 --strictPort",
+    "predev:agent": "npm run build:browser",
+    "dev:agent": "node --import tsx examples/agent-server.ts",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 127.0.0.1",
+    "preview": "node scripts/start.mjs preview",
     "verify:ai": "node --import tsx examples/verify-ai.mjs",
     "test": "node --import tsx --test tests/*.test.ts"
   },
   "dependencies": {
-    "ai-gui": "0.4.0",
     "@earendil-works/pi-agent-core": "1.12.0",
     "@earendil-works/pi-ai": "1.12.0",
     "@earendil-works/pi-schema": "1.12.0",
+    "@linghao-ai/ai-gui": "0.5.0",
+    "@linghao-ai/markdown-browser": "0.1.0",
     "@mdx-js/mdx": "3.1.1",
     "gpt-tokenizer": "^3.0.0",
     "lucide-react": "1.91.0",
@@ -44,6 +52,7 @@
     "vite": "7.3.2"
   },
   "workspaces": [
+    "packages/markdown-browser",
     "packages/ai-gui"
   ]
 }

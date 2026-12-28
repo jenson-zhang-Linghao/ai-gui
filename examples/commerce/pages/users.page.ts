@@ -1,4 +1,4 @@
-import { definePage } from 'ai-gui'
+import { definePage } from '@linghao-ai/ai-gui'
 
 const roles = ['管理员', '编辑员', '访客']
 const statuses = ['全部', '正常', '禁用']
@@ -80,10 +80,10 @@ export default definePage<State>({
         kind: 'form', target: user.id, title: user.id ? '编辑用户' : '新增用户',
         description: user.id ? '用户 ID ' + user.id : '新用户默认启用',
         fields: [
-          Input('姓名', user.name, name => edit({ ...user, name }), { required: true }),
-          Select('角色', user.role, roles, role => edit({ ...user, role })),
+          Input('姓名', user.name, name => edit({ ...user, name }), { name: 'name', required: true }),
+          Select('角色', user.role, roles, role => edit({ ...user, role }), { name: 'role' }),
         ],
-        submit: Button('保存', () => save(state, user), { batchBoundary: true, disabled: nameIssue(user.name) }),
+        submit: Button('保存', () => save(state, user), { id: 'user.save', batchBoundary: true, disabled: nameIssue(user.name) }),
         cancel: Button('取消', cancel),
       })
     }
@@ -97,7 +97,7 @@ export default definePage<State>({
         submit: Button('确认' + verb(user), () => {
           const users = state.users.map(u => u.id === user.id ? { ...u, status: disable ? '禁用' : '正常' } : u)
           return { state: close({ ...state, users }), message: user.name + ' 已' + verb(user) }
-        }, disable),
+        }, { id: disable ? 'user.confirmDisable' : 'user.confirmEnable', danger: disable }),
         cancel: Button('取消', cancel),
       })
     }
@@ -105,11 +105,9 @@ export default definePage<State>({
     return Table({
       title: '用户列表',
       toolbar: [
-        Input('搜索姓名或 ID', state.query, query =>
-          change({ query, page: 1 }, query ? '已搜索 ' + query : '已清空搜索')),
-        Select('状态', state.status, statuses, status =>
-          change({ status, page: 1 }, '筛选状态 · ' + status)),
-        Button('新增用户', () => edit({ id: 0, name: '', role: '访客', status: '正常' })),
+        Input('搜索姓名或 ID', state.query, query => change({ query, page: 1 }, query ? '已搜索 ' + query : '已清空搜索'), { name: 'query' }),
+        Select('状态', state.status, statuses, status => change({ status, page: 1 }, '筛选状态 · ' + status), { name: 'status' }),
+        Button('新增用户', () => edit({ id: 0, name: '', role: '访客', status: '正常' }), { id: 'user.create' }),
       ],
       data: filtered(state),
       columns: [
@@ -118,13 +116,13 @@ export default definePage<State>({
         { label: '状态', cell: u => ({ kind: 'badge', text: u.status, active: u.status === '正常' }) },
       ],
       actions: user => [
-        Button('编辑', () => edit(user)),
+        Button('编辑', () => edit(user), { id: 'user.edit' }),
         Button(verb(user), () => change({ dialog: { kind: 'confirm', user } },
-          '请确认是否' + verb(user) + ' ' + user.name)),
+          '请确认是否' + verb(user) + ' ' + user.name), { id: user.status === '正常' ? 'user.disable' : 'user.enable' }),
         Button('订单', () => ({
           state, navigate: { path: '/orders', params: { userId: user.id } },
           message: '已打开 ' + user.name + '（ID ' + user.id + '）的订单',
-        })),
+        }), { id: 'user.orders' }),
       ],
       page: state.page, pageSize,
       onPage: page => change({ page }, '已转到第 ' + page + ' 页'),

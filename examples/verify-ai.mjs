@@ -1,13 +1,17 @@
 // Live, billable check. Each task gets fresh in-memory fixtures and never touches the browser session.
 import assert from 'node:assert/strict'
-import { createSession, createAgent } from './commerce/server.ts'
+import { createMiddleware } from '@linghao-ai/ai-gui/server'
+import { listen } from './shared/fixture-server.ts'
+import { commerce } from './commerce/app.ts'
+import { createAgent } from './shared/adapters/pi-agent.ts'
+import { createSession } from './commerce/server.ts'
 
 const scenarios = [
   {
     name: '表单操作', path: '/customers', task: '取消吧，不存了',
     prepare: async (session, agent) => {
       const { snapshot } = session
-      const ref = snapshot.markdown.match(/\[(\d+)\]新增客户/)?.[1]
+      const ref = snapshot.markdown.match(/\[新增客户\]\(click:(\d+)\)/)?.[1]
       assert(ref)
       await agent.run('新增客户')
       assert.deepEqual(agent.status.rounds.flatMap(r => r.commands), ['click(' + ref + ')'])
@@ -17,7 +21,7 @@ const scenarios = [
       console.log('打开空白表单', agent.status.calls + ' 次调用', agent.status.tokens + ' tokens', snapshot.entries.at(-1).message)
     },
     check: (md, answer, entries, rounds) => {
-      const button = rounds[0].markdown.match(/\[(\d+)\]取消/)?.[1]
+      const button = rounds[0].markdown.match(/\[取消\]\(click:(\d+)\)/)?.[1]
       assert(button)
       assert.deepEqual(rounds.flatMap(r => r.commands), ['click(' + button + ')'])
       assert.match(md, /客户列表 \(24\)/)
@@ -28,7 +32,7 @@ const scenarios = [
     name: '菜单选页查单', path: '/', task: '张三是哪座城市的客户，会员等级是什么？再列出他的所有订单，核对总金额。',
     check: (md, answer, entries, rounds) => {
       assert.match(rounds[0].markdown, /^# 功能菜单/)
-      const target = rounds[0].markdown.match(/\[(\d+)\]客户管理/)?.[1]
+      const target = rounds[0].markdown.match(/\[客户管理\]\(click:(\d+)\)/)?.[1]
       assert(target)
       assert.equal(rounds[0].commands[0], 'click(' + target + ')')
       assert.match(md, /UID:101/)
@@ -72,7 +76,7 @@ const scenarios = [
   {
     name: '多商品下单', path: '/orders', task: '给张三创建订单：2 个无线鼠标、1 个机械键盘，选满600减80，门店自提，不付款',
     check: (md, answer, entries, rounds) => {
-      assert.match(md, /#1019 .*张三 ¥577.00 待付款/)
+      assert.match(md, /#1019 .*\[张三\]\(click:\d+\) ¥577.00 待付款/)
       const review = rounds.find(r => r.markdown.startsWith('# 核对订单'))?.markdown
       for (const value of ['无线鼠标 × 2','机械键盘 × 1','满600减80','门店自提']) assert(review?.includes(value), value)
       assert.equal(entries.filter(e => !e.note && e.message.startsWith('已创建订单')).length, 1)
@@ -83,10 +87,11 @@ const selected = process.argv[2]
 for (const scenario of scenarios) {
   if (selected && selected !== scenario.name) continue
   const session = createSession()
-  const agent = createAgent(session, () => {})
-  assert(agent.status.ready, '请先配置 DeepSeek')
-  if (scenario.path !== '/') await session.execute('open("' + scenario.path + '")', session.snapshot.version, '测试')
+  const api = await listen(createMiddleware(commerce, {}, session))
+  const agent = createAgent(api.origin, { note: session.note }, undefined, undefined, '禁止擅自付款。')
   try {
+    assert(agent.status.ready, '请先配置 DeepSeek')
+    if (scenario.path !== '/') await session.execute('open("' + scenario.path + '")', session.snapshot.version, '测试')
     await scenario.prepare?.(session, agent)
     await agent.run(scenario.task)
     const { entries, markdown } = session.snapshot
@@ -101,5 +106,5 @@ for (const scenario of scenarios) {
     console.error('未通过', error.message.slice(0, 280))
     for (const { reply, cut } of agent.status.rounds) console.error(reply.slice(0, 180), cut ?? '')
     process.exitCode = 1
-  }
+  } finally { api.close() }
 }

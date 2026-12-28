@@ -27,9 +27,10 @@ export function describeField(field: FieldSchema, value: string, renderers: AIFi
   if (field.required) hints.push('必填')
   else if (isAvailable(control)) hints.push('可用 "" 清空')
   if (field.description) hints.push(field.description)
-  const defaultText = !value ? '未设置' : field.type === 'text' || field.type === 'enum' ? JSON.stringify(value) : value
+  const raw = !value || field.type === 'text' || field.type === 'enum' ? JSON.stringify(value) : value
+  const defaultText = value ? raw : '未设置'
   const format = renderers[field.type]
   const text = format ? format({ field, value, defaultText }) : defaultText
   if (typeof text !== 'string' || !text.trim()) throw Error(field.name + ' 需要返回非空文本')
-  return hints.length ? text + ' (' + hints.join('，') + ')' : text
+  return raw + (hints.length ? ' (' + hints.join('，') + ')' : '') + (text === raw ? '' : ' · ' + text)
 }

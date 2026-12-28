@@ -1,3 +1,4 @@
+import { parseLine } from '../protocol.js'
 import { assertAvailable } from '../components/availability.js'
 import { bindings, sameAction, inScope } from './identity.js'
 import { controlAction, type Control } from '../components/index.js'
@@ -88,7 +89,7 @@ export async function executeBatch(session: Session, version: number, actions: A
       if (!fill && c.batchBoundary) boundary = true
       if (boundary && receipts.length && !allowNumbers) return stop(200, '已进入新表单，请核对后单独提交')
       command = fill ? 'fill(' + c.ref + ', ' + JSON.stringify(String(action[1])) + ')' : 'click(' + c.ref + ')'
-      if (!fill) row = markdown.split('\n').find(line => line.includes('[' + c.ref + ']'))?.replace(/\[\d+\]/g, '')
+      if (!fill) row = markdown.split('\n').find(line => parseLine(line).some(t => t.kind !== 'field' && t.ref === c.ref))?.replace(/\[([^\]]+)\]\((?:click|submit):\d+\)/g, '$1')
     }
     const result = await session.execute(command, version, source, signal)
     if (result.status !== 200) return stop(result.status, result.message)
@@ -112,7 +113,7 @@ export async function executeBatch(session: Session, version: number, actions: A
 export type Frame = Pick<Snapshot, 'markdown' | 'version'>
 export function screenKey(md: string) {
   const [title, path] = md.split('\n', 2)
-  return title + '\n' + path.replace(/ · v\d+/, '')
+  return title + '\n' + path.replace(/ · v\d+/, '').replace(/ · view=[\w-]+$/, '')
 }
 
 // One-based replacement lines + final length. The receiving client needs only

@@ -3,12 +3,22 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { availableControls, controlHint, controlState, defineApp, defineComponent, definePage, defineRoutes,
-  executeBatch, isAvailable, optionReason, visibleControls, type Action } from 'ai-gui'
-import { createHuman } from 'ai-gui/react'
-import { AgentView } from 'ai-gui/devtools'
-import { createSession } from 'ai-gui/server'
+  executeBatch, isAvailable, optionReason, visibleControls, type Action } from '@linghao-ai/ai-gui'
+import { createHuman } from '@linghao-ai/ai-gui/react'
+import { AgentView } from '@linghao-ai/ai-gui/devtools'
+import { createSession } from '@linghao-ai/ai-gui/server'
 import { tasks } from '../examples/tasks/app'
 import { createSession as shop } from '../examples/commerce/server'
+
+test('AI 面板默认选中可操作视图，原始 MD 单独设为页签', () => {
+  const markdown = '# 菜单\n/ · v1 · view=opaque\n[新增][2]\n\n[2]: action:navigate?path=%2Fnew "click"'
+  const html = renderToStaticMarkup(createElement(AgentView, { snapshot: { markdown }, children: null,
+    expand: null, send() {}, onHover() {}, notify() {} }))
+  assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>AI 视图/)
+  assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>原始 MD/)
+  assert.match(html, /\[新增\]\(click:2\)/)
+  assert.doesNotMatch(html, /view=opaque|action:navigate/)
+})
 
 const base = {
   path: '/panel', title: '设置', initialState: () => '',
@@ -53,12 +63,12 @@ test('可见控件保留编号和不可用原因，人类、AI 和服务端使�
     ['disabled', 'busy', 'readOnly', 'enabled', 'enabled', 'disabled', 'readOnly', 'busy', 'enabled'])
   assert.deepEqual(availableControls(page).map(c => c.ref), [4, 5, 9])
   assert.match((await session.execute('read()', 2, '测试')).message, /3 个可用操作/)
-  assert.match(markdown, /\[1\]保存（暂不可用 · 请补充资料/)
+  assert.match(markdown, /\[保存\]\(click:1\)（暂不可用 · 请补充资料/)
   assert.doesNotMatch(markdown, /\[77\]|\n再提交|编号.*可用 "" 清空/)
-  assert.match(markdown, /\[2\]刷新（处理中 · 同步中）/)
+  assert.match(markdown, /\[刷新\]\(click:2\)（处理中 · 同步中）/)
   assert.match(markdown, /编号.*A1.*只读 · 系统生成/)
   assert.match(markdown, /可选 "标准"，.*加急 暂不可选 · 运力不足/)
-  assert.match(markdown, /\[8\]同步（处理中）/)
+  assert.match(markdown, /\[同步\]\(click:8\)（处理中）/)
   assert.equal(optionReason({ disabledOptions: {} }, 'toString'), undefined)
   const html = renderToStaticMarkup(createElement(createHuman({ components: [custom] }), { page }))
   assert.match(html, /<button[^>]*disabled=""[^>]*>保存/)
@@ -66,9 +76,9 @@ test('可见控件保留编号和不可用原因，人类、AI 和服务端使�
   assert.match(html, /<input[^>]*readOnly=""[^>]*value="A1"/)
   assert.match(html, /<option[^>]*disabled=""[^>]*>加急/)
   assert.match(html, /<fieldset[^>]*disabled=""[^>]*><button>同步/)
-  const ai = renderToStaticMarkup(createElement(AgentView, { snapshot, children: null, expand: null,
+  const ai = renderToStaticMarkup(createElement(AgentView, { snapshot: { markdown }, children: null, expand: null,
     send() {}, onHover() {}, notify() {} }))
-  assert.match(ai, /<button[^>]*disabled=""[^>]*>\[1\]/)
+  assert.match(ai, /<button[^>]*disabled=""[^>]*>\[保存\]\(click:1\)/)
   for (const command of ['click(1)', 'click(2)', 'fill(3, "1")', 'fill(4, "加急")', 'fill(5, "配送")',
     'fill(6, "1")', 'fill(7, "")', 'click(8)']) {
     assert.equal((await session.execute(command, 2, '测试')).status, 400, command)
@@ -115,7 +125,7 @@ test('禁用的菜单项不能通过编号、路径、动作跳转或批次打�
   const session = createSession(defineApp({ manifest, initialState: base.initialState,
     pages: { '/panel': panel.describe, '/report': panel.describe } }))
   const { snapshot } = session
-  assert.match(snapshot.markdown, /报表（暂不可用 · 待开通）/)
+  assert.match(snapshot.markdown, /报表\]\((?:click|submit):\d+\)（暂不可用 · 待开通）/)
   for (const cmd of ['click(2)', 'open("/report")']) {
     assert.match((await session.execute(cmd, 1, '测试')).message, /待开通/)
   }
@@ -151,13 +161,13 @@ test('订单草稿逐项给出缺失条件，不满足门槛的优惠券可见�
   const { snapshot } = session
   const run = (...actions: Action[]) => executeBatch(session, snapshot.version, actions, '测试')
   await run('新增订单')
-  assert.match(snapshot.markdown, /核对订单（暂不可用 · 请先选择客户）/)
+  assert.match(snapshot.markdown, /核对订单\]\((?:click|submit):\d+\)（暂不可用 · 请先选择客户）/)
   await run('选择客户')
-  assert.match(snapshot.markdown, /确认选择（暂不可用 · 请选择客户）/)
+  assert.match(snapshot.markdown, /确认选择\]\((?:click|submit):\d+\)（暂不可用 · 请选择客户）/)
   await run('张三/选择', '确认选择')
-  assert.match(snapshot.markdown, /核对订单（暂不可用 · 请至少选择一种商品）/)
+  assert.match(snapshot.markdown, /核对订单\]\((?:click|submit):\d+\)（暂不可用 · 请至少选择一种商品）/)
   await run('选择优惠券')
-  assert.match(snapshot.markdown, /满600减80.*还差.*选择（暂不可用 · 未达使用门槛）/)
+  assert.match(snapshot.markdown, /满600减80.*还差.*选择\]\((?:click|submit):\d+\)（暂不可用 · 未达使用门槛）/)
   const before = snapshot.version
   assert.equal((await run('满600减80/选择')).status, 400)
   assert.equal(snapshot.version, before)

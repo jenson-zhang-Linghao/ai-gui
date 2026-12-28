@@ -1,4 +1,4 @@
-import { definePage } from 'ai-gui'
+import { definePage } from '@linghao-ai/ai-gui'
 import type { User } from './users.page'
 import { money, orderAmounts, statuses, type Order } from './order-data'
 
@@ -29,14 +29,14 @@ export function statsPage(orders: Order[], users: User[]) {
       const data = Array.from(groups.values()).sort((a, b) => groupByUser ? b.amount - a.amount || a.id - b.id : a.id - b.id)
       return Table({
         title: '订单分布 · 金额不含已取消',
-        batchHint: '可同批填「分组」再用「行名/查订单」，订单列表自动带筛选',
+        batchHint: '提交 group 后可点击对应行的查订单链接，订单列表自动带筛选',
         summary: [
           { label: '有效订单', value: valid + ' 笔' }, { label: '已收款', value: money(paid) },
           { label: '待收款', value: money(total - paid) },
         ],
         toolbar: [
-          Select('分组', state.query, ['按状态', '按客户'], query => ({ state: { ...state, query, page: 1 }, message: query + '统计' })),
-          Select('状态', state.status, ['全部', ...statuses], status => ({ state: { ...state, status, page: 1 }, message: '统计 · ' + status })),
+          Select('分组', state.query, ['按状态', '按客户'], query => ({ state: { ...state, query, page: 1 }, message: query + '统计' }), { name: 'group' }),
+          Select('状态', state.status, ['全部', ...statuses], status => ({ state: { ...state, status, page: 1 }, message: '统计 · ' + status }), { name: 'status' }),
         ],
         data,
         columns: [

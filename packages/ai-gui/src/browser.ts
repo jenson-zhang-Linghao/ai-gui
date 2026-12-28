@@ -1,52 +1,43 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import type { Snapshot } from './model.js'
-import type { MarkdownRenderer } from './renderers/markdown.js'
-import { browserRenderer } from './browser-mdx.js'
-import { createPageActions, post } from './browser-session.js'
+import type { PageRequest } from './protocol.js'
+import { useEffect, useEffectEvent, useState } from 'react'
+import type { LabSnapshot } from './presentation.js'
+import { createPageActions, observeView, post } from './browser-session.js'
 
-export { post, createPageActions } from './browser-session.js'
-export { FrameView } from './FrameView.js'
-export { browserRenderer }
-export type { PageView } from './browser-session.js'
+export { post, createPageActions, currentView, acceptView } from './browser-session.js'
+export { FrameView, ServerView } from './FrameView.js'
+export type { PageView, LabSnapshot } from './presentation.js'
 export { createHuman, Human, type HumanProps } from './renderers/html.js'
+export { DefaultField, type HumanFieldProps, type HumanFieldRenderers, type HumanActionProps } from './renderers/fields.js'
 
-type Manifest = { knownPath: (path: string) => boolean; markdown: MarkdownRenderer }
-
-export function useGuiSession(manifest: Manifest, mode: 'server' | 'client', onError: (error: string) => void) {
-  const [snapshot, setSnapshot] = useState<Snapshot>()
+export function useGuiSession(onError: (error: string) => void) {
+  const [snapshot, setSnapshot] = useState<LabSnapshot>()
   const [connected, setConnected] = useState(false)
-  const clientId = useRef<string | undefined>(undefined)
   const [actions] = useState(createPageActions)
   const notify = useEffectEvent(onError)
   useEffect(() => {
-    setConnected(false)
-    const stream = new EventSource('/ai/events?render=' + mode)
-    const local = mode === 'client' ? browserRenderer(stream, notify, manifest.markdown) : undefined
     let first = true
-    stream.onmessage = e => {
-      const raw = JSON.parse(e.data)
-      const data: Snapshot = local ? local.render(raw) : raw
-      clientId.current = local?.id()
-      setSnapshot(data)
+    return observeView('events', data => {
+      setSnapshot(previous => {
+        const firstId = data.entries[0]?.id
+        if (!previous || !firstId || data.stats.total <= 2) return data
+        return { ...data, entries: [...previous.entries.filter(e => e.id < firstId), ...data.entries].slice(-100) }
+      })
       setConnected(true)
       const path = window.location.pathname
-      const activePath = data.page.path
-      if (first && manifest.knownPath(path) && path !== activePath && !data.agent?.running && data.page.navigation) {
+      if (first && Object.hasOwn(data.routes, path) && path !== data.path && data.navigation) {
         void post('ui-action', { command: 'open("' + path + '")', version: data.version, source: '人类' })
           .catch(e => notify(e.message))
-      } else if (path !== activePath) {
-        window.history.replaceState(null, '', activePath + window.location.search + window.location.hash)
+      } else if (path !== data.path) {
+        window.history.replaceState(null, '', data.path + window.location.search + window.location.hash)
       }
       first = false
-    }
-    stream.onerror = () => setConnected(false)
-    return () => stream.close()
-  }, [mode, manifest])
+    }, () => setConnected(false))
+  }, [])
 
-  async function dispatch(command: string, source = '人类') {
-    if (!snapshot || !connected) throw Error('连接中断，正在重新连接')
-    return actions.send(command, snapshot, source)
+  async function dispatch(command: PageRequest, source = '人类', version = snapshot?.version) {
+    if (!version || !connected) throw Error('连接中断，正在重新连接')
+    if (source !== '人类' && version !== snapshot?.version) throw Error('页面已变化，请重新读取后操作')
+    return actions.send(command, { version, markdown: snapshot?.markdown }, source)
   }
-  return { snapshot, connected, clientId, dispatch, idle: actions.idle }
+  return { snapshot, connected, dispatch, idle: actions.idle }
 }
-export { DefaultField, type HumanFieldProps, type HumanFieldRenderers, type HumanActionProps } from './renderers/fields.js'

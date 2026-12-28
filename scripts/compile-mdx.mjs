@@ -1,4 +1,4 @@
-import { compileTemplate } from 'ai-gui/mdx'
+import { compileTemplate } from '@linghao-ai/ai-gui/mdx'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 

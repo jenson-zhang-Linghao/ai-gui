@@ -1,14 +1,15 @@
+import { agentFor } from './agent-fixture'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { config, scripted, operate, call, report } from './pi-stream'
-import { createSession, createAgent } from '../examples/commerce/server'
+import { config, scripted, click, call, report } from './pi-stream'
+import { createSession } from '../examples/commerce/server'
 
 
 test('模型只拿到 Markdown，按当前页面执行并累计用量', async () => {
   const session = createSession()
   await session.execute('open("/users")', session.snapshot.version, '测试')
-  const agent = createAgent(session, () => {}, config, scripted([
-    operate([1, '张三']), operate(5), call('review', { decision: 'submit', done: false }), report('done'),
+  const agent = await agentFor(session, config, scripted([
+    call('submit', { fields: { query: '张三' } }), click(5), call('review', { decision: 'submit', done: false }), report('done'),
   ], 42))
   await agent.run('禁用张三')
   const pages = agent.status.rounds.map(r => r.markdown)
@@ -24,7 +25,7 @@ test('模型只拿到 Markdown，按当前页面执行并累计用量', async ()
 
 test('只接受白名单动作，模型不能注入其他指令或执行不存在的按钮', async () => {
   const session = createSession()
-  const agent = createAgent(session, () => {}, config, scripted([call('execute', {}), operate(999)]))
+  const agent = await agentFor(session, config, scripted([call('execute', {}), click(999)]))
   await agent.run('未知动作')
   assert.equal(session.snapshot.version, 1)
   assert.equal(session.snapshot.entries.at(-1)?.ok, false)
@@ -34,10 +35,12 @@ test('停止或中途切页后丢弃迟到的模型回复', async () => {
   for (const stop of [true, false]) {
     const session = createSession()
     await session.execute('open("/users")', session.snapshot.version, '测试')
-    const agent = createAgent(session, () => {}, config, scripted([operate(3)]))
+    const agent = await agentFor(session, config, scripted(async () => {
+      if (!stop) await session.execute('fill(1, "李四")', session.snapshot.version, '人类')
+      return call('submit', {action:3})
+    }))
     const task = agent.run('新增用户')
     if (stop) agent.stop()
-    else session.execute('fill(1, "李四")', session.snapshot.version, '人类')
     await task
     assert.equal(session.snapshot.page.kind, 'list')
     assert.equal(agent.status.running, false)
@@ -59,8 +62,8 @@ async function customerDraft() {
 test('取消新增客户必须执行点击，即使第一轮直接回复已取消也要纠正并保留列表筛选', async () => {
   const { session, snapshot, cancel } = await customerDraft()
   const version = snapshot.version
-  const agent = createAgent(session, () => {}, config, scripted([
-    '{"answer":"已取消，未保存新增客户。"}', call('operate', { do: ['取消'], done: true }),
+  const agent = await agentFor(session, config, scripted([
+    '{"answer":"已取消，未保存新增客户。"}', click('取消', true),
   ]))
   await agent.run('取消吧，不存了')
   assert.equal(agent.status.calls, 2)
@@ -69,7 +72,7 @@ test('取消新增客户必须执行点击，即使第一轮直接回复已取�
   assert.equal(agent.status.outcome, 'executed')
   assert.equal(agent.status.rounds[0].reply, '{"answer":"已取消，未保存新增客户。"}')
   assert.equal(agent.status.rounds[0].result, undefined)
-  assert.match(agent.status.rounds[1].result!, /客户列表/)
+  assert.match(agent.status.rounds[1].result!, /当前页面「客户管理」/)
   assert.deepEqual(agent.status.rounds.map(r => r.commands), [[], ['click(' + cancel + ')']])
   assert.equal(snapshot.version, version + 1)
   assert.equal(snapshot.page.kind, 'list')
@@ -86,8 +89,8 @@ test('取消新增客户必须执行点击，即使第一轮直接回复已取�
 test('任何页面都不能用纯文字或无回执的 done 宣告操作成功', async () => {
   const session = createSession()
   const { snapshot } = session
-  for (const step of ['已切换页面', report('done'), call('operate',{info:'结果',do:[3]}), [operate(3),report('done')]]) {
-    const agent = createAgent(session, () => {}, config, scripted([step,step], 4))
+  for (const step of ['已切换页面', report('done'), call('submit',{info:'结果',action:3}), [call('submit', {action:3}),report('done')]]) {
+    const agent = await agentFor(session, config, scripted([step,step], 4))
     await agent.run('进入客户管理')
     assert.equal(agent.status.calls, 2)
     assert.equal(snapshot.version, 1)
@@ -99,7 +102,7 @@ test('查询和追问允许零操作，且不会被标为执行回执', async ()
   const { session, snapshot } = await customerDraft()
   const version = snapshot.version
   const steps = [report('info', '普通、银卡、金卡'), report('ask', '要填写哪个城市？')]
-  const agent = createAgent(session, () => {}, config, scripted(steps))
+  const agent = await agentFor(session, config, scripted(steps))
   await agent.run('等级有哪些？')
   assert.equal(agent.status.outcome, 'info')
   assert.match(snapshot.entries.at(-1)!.command, /^查询回答 · 0 步/)
@@ -109,29 +112,29 @@ test('查询和追问允许零操作，且不会被标为执行回执', async ()
   assert.equal(snapshot.version, version)
 })
 
-test('回执由执行器生成，不能跨任务复用，也不能复用失败批次之前的回执', async () => {
+test('回执由执行器生成，不能跨任务复用，也不能复用失败操作之前的回执', async () => {
   const session = createSession()
   const { snapshot } = session
   const done = report('done')
-  const agent = createAgent(session, () => {}, config, scripted([
-    call('operate',{do:['客户管理'], done:true}), done, done,
-    operate('新增客户'), call('operate',{do:[['姓名','阿明'],'不存在的按钮'],done:true}), done,
+  const agent = await agentFor(session, config, scripted([
+    click('客户管理', true), done, done,
+    click('新增客户'), call('submit', { fields: { name: '阿明', level: '不存在的等级' }, action: 4, done: true }), done,
   ]))
   await agent.run('打开客户管理')
   assert.match(snapshot.entries.at(-1)!.command, /^执行回执 · 1 步/)
-  assert.match(snapshot.entries.at(-1)!.message, /客户列表/)
+  assert.match(snapshot.entries.at(-1)!.message, /当前页面「客户管理」/)
   await agent.run('查找客户')
   assert.equal(snapshot.entries.at(-1)?.ok, false)
   await agent.run('新建客户')
   assert.equal(snapshot.entries.at(-1)?.ok, false)
-  assert.match(snapshot.markdown, /姓名 = "阿明"/)
+  assert.match(snapshot.markdown, /姓名 = ""/)
   assert.equal(snapshot.page.kind, 'form')
 })
 
-test('批次停在确认页时，即使带 done 也不能报告执行完成', async () => {
+test('进入确认页时，即使带 done 也不能报告执行完成', async () => {
   const session = createSession()
-  const agent = createAgent(session, () => {}, config, scripted([
-    call('operate',{do:['用户管理','张三/禁用','确认禁用'],done:true}), report('done'), report('done'),
+  const agent = await agentFor(session, config, scripted([
+    click('用户管理'), click('张三/禁用', true), report('done'), report('done'),
   ]))
   await agent.run('禁用张三')
   assert.equal(session.snapshot.page.kind, 'confirm')
@@ -142,24 +145,24 @@ test('批次停在确认页时，即使带 done 也不能报告执行完成', as
 test('最后一步刚好进入确认页时忽略 done，必须由 review 决定是否提交', async () => {
   for (const decision of ['stop', 'submit'] as const) {
     const session = createSession()
-    const agent = createAgent(session, () => {}, config, scripted([
-      call('operate', { do: ['用户管理', '张三/禁用'], done: true }),
+    const agent = await agentFor(session, config, scripted([
+      click('用户管理'), click('张三/禁用', true),
       call('review', { decision }),
     ]))
     await agent.run(decision === 'stop' ? '预览禁用张三' : '禁用张三')
     const { snapshot } = session
-    assert.equal(agent.status.calls, 2)
-    assert.match(agent.status.rounds[1].markdown, /确认禁用/)
+    assert.equal(agent.status.calls, 3)
+    assert.match(agent.status.rounds[2].markdown, /确认禁用/)
     if (decision === 'stop') {
       assert.equal(agent.status.outcome, 'pending')
       assert.equal(snapshot.page.kind, 'confirm')
       assert.match(snapshot.entries.at(-1)!.message, /未提交/)
-      assert.deepEqual(agent.status.rounds[1].commands, [])
+      assert.deepEqual(agent.status.rounds[2].commands, [])
       await session.execute('back()', snapshot.version, '测试')
       assert.match(snapshot.markdown, /张三 管理员 正常/)
     } else {
       assert.equal(agent.status.outcome, 'executed')
-      assert.equal(agent.status.rounds[1].commands.length, 1)
+      assert.equal(agent.status.rounds[2].commands.length, 1)
       assert.match(snapshot.markdown, /张三 管理员 禁用/)
     }
   }
@@ -167,8 +170,8 @@ test('最后一步刚好进入确认页时忽略 done，必须由 review 决定�
 
 test('进入订单核对页后 report done 不能复用上一轮的执行回执', async () => {
   const session = createSession()
-  const agent = createAgent(session, () => {}, config, scripted([
-    operate('订单查询'), operate('#1001/发货'), report('done'), report('done'),
+  const agent = await agentFor(session, config, scripted([
+    click('订单查询'), click('#1001/发货'), report('done'), report('done'),
   ]))
   await agent.run('发货订单 #1001')
   assert.equal(agent.status.outcome, 'error')
@@ -180,9 +183,9 @@ test('进入订单核对页后 report done 不能复用上一轮的执行回执'
 
 test('模型返回时用户已关闭表单，过期的取消点击不能落到客户列表', async () => {
   const { session, snapshot, cancel } = await customerDraft()
-  const agent = createAgent(session, () => {}, config, scripted(async () => {
+  const agent = await agentFor(session, config, scripted(async () => {
     await session.execute('back()', snapshot.version, '人类')
-    return operate(cancel)
+    return call('submit', {action:cancel})
   }))
   await agent.run('取消吧，不存了')
   assert.deepEqual(agent.status.rounds[0].commands, [])
@@ -192,8 +195,8 @@ test('模型返回时用户已关闭表单，过期的取消点击不能落到�
 
 test('Pi 收到带文字的完成报告时保留查询内容，不能把文字当成执行回执', async () => {
   const session = createSession()
-  const agent = createAgent(session, () => {}, config, scripted([
-    operate([3]), report('done', '张三来自上海'),
+  const agent = await agentFor(session, config, scripted([
+    click(3), report('done', '张三来自上海'),
   ]))
   await agent.run('查询客户张三的城市')
   assert.equal(agent.status.outcome, 'info')
@@ -209,15 +212,15 @@ test('任务停止后，即便旧模型返回动作也不影响新任务', async
   const release = new Promise<void>(resolve => { resume = resolve })
   let aborted = false
   let readyStarted = false
-  const agent = createAgent(session, () => {}, config, scripted(async (_, signal) => {
+  const agent = await agentFor(session, config, scripted(async (_, signal) => {
     if (!readyStarted) {
       readyStarted = true
       signalReady()
       await release
       aborted = signal?.aborted ?? false
-      return operate('用户管理')
+      return call('submit', {action:5})
     }
-    return call('operate', { do: ['客户管理'], done: true })
+    return call('submit', { action: 3, done: true })
   }))
   const first = agent.run('打开用户管理')
   await ready
@@ -235,20 +238,21 @@ test('核对页隔离普通操作，停留不点击，返回只点击取消', as
   const session = createSession()
   const tools: string[][] = []
   const plans = [
-    operate('用户管理', '张三/禁用'), call('review', { decision: 'stop' }),
-    operate('确认禁用'), call('review', { decision: 'back' }),
+    click('用户管理'), click('张三/禁用'), call('review', { decision: 'stop' }),
+    call('submit', { action: 1 }), call('review', { decision: 'back' }),
   ]
-  const agent = createAgent(session, () => {}, config, scripted(({ messages }) => {
-    const system = messages[0]
+  const agent = await agentFor(session, config, scripted(context => {
+    const system = context.messages[0]
     assert(system.role === 'system')
     tools.push(system.toolsAdded?.map(t => t.name) ?? [])
-    return plans.shift()!
+    const plan = plans.shift()!
+    return typeof plan === 'function' ? plan(context) : plan
   }))
   await agent.run('预览禁用张三')
   const { snapshot } = session
   assert.equal(snapshot.page.kind, 'confirm')
-  assert.deepEqual(tools, [['operate', 'report'], ['review', 'report']])
-  assert.deepEqual(agent.status.rounds[1].commands, [])
+  assert.deepEqual(tools, [['submit', 'report'], ['submit', 'report'], ['review', 'report']])
+  assert.deepEqual(agent.status.rounds[2].commands, [])
   const version = snapshot.version
   const cancel = snapshot.page.cancel.ref
   await agent.run('退出核对页')

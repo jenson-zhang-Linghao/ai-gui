@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["examples", "tests", "ai-gui.config.ts", "vite.config.ts"]
+  "include": ["examples", "tests", "vite.config.ts"]
 }

@@ -1,6 +1,6 @@
 import { defineConfig, type UserConfig } from 'vite'
 import { execFileSync } from 'node:child_process'
-import { aiGui } from 'ai-gui/vite'
+import { aiGui } from '@linghao-ai/ai-gui/vite'
 
 export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   const tasks = mode === 'tasks'
