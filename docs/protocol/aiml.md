@@ -1,6 +1,8 @@
 # AIML · AI Markup Language
 
-**AI 标记语言 · v0.1 草案**　[AISP 服务端渲染](aisp.md) · [完整交互示例](example.md)
+**AI 标记语言 · v0.1 草案**
+
+[协议中心](README.md) · [兼容性检查](conformance.md) · [AISP 服务端渲染](aisp.md) · [完整交互示例](example.md)
 
 AIML 用 Markdown 描述 Agent 当前能看到的信息、能填写的字段和能执行的操作。它在本项目中承担类似 HTML 的页面描述职责。本文定义 AI-GUI 的 Markdown 语法，与同名的 XML 聊天机器人语言不兼容。
 
@@ -47,6 +49,27 @@ v0.1 使用 UTF-8、LF 换行。下表按文档顺序排列。标记按行识别
 
 `v2` 是页面版本。语言草案版本为 v0.1，当前不通过 HTTP 协商。无状态服务的页面应携带 `view`。解释器只原样保留该值，其内容和生命周期见[服务端规范](aisp.md)。
 
+### 标记语法
+
+下面用简化 EBNF 表示互操作所需的标记。双引号内是字面量，方括号包围可选部分，花括号表示重复。`SP` 是一个 ASCII 空格，`DQ` 是双引号。每条引用定义必须占用完整的一行。
+
+```ebnf
+title      = "# ", text ;
+location   = path, " · v", positive, { " · ", annotation }, [ " · view=", context ] ;
+reference  = "[", label, "][", positive, "]" ;
+definition = "[", positive, "]: action:", operation, [ "?", query ], SP, DQ, kind, DQ ;
+kind       = "click" | "submit" ;
+field      = "[", name, ":", type, [ ":locked" ], "] ", label, " = ", value ;
+type       = "text" | "search" | "select" | "date" | "integer" | "number" | "enum" | "boolean" ;
+positive   = nonzero, { digit } ;
+name       = ( letter | "_" ), { letter | numeric | "_" | "." | "-" } ;
+```
+
+- `text` 为单行文本，`label` 是不含方括号和换行的非空文本。`path` 以 `/` 开头，不含空格。`annotation` 表示弹窗、核对等位置说明。`context` 使用位置行规定的字符集。
+- `nonzero` 为 1 至 9，`digit` 为 0 至 9。编号及版本上限为 9007199254740991。`letter` 与 `numeric` 分别使用 Unicode 的字母和数字类别。
+- `operation` 和 `query` 是编码后的动作名与查询串，详见第 4 节。`value` 的约定见第 3 节。约束提示紧跟字段值，独立于字段名和类型。
+- `[保存](submit:3)` 属于解释器产生的正文。服务端原文必须包含对应的引用及定义。无定义的内联编号不能用来发起业务请求。
+
 ## 3. 字段
 
 ```md
@@ -60,6 +83,18 @@ v0.1 使用 UTF-8、LF 换行。下表按文档顺序排列。标记按行识别
 - 类型为 `text`、`search`、`select`、`enum`、`date`、`integer`、`number`、`boolean`。文本和选项用 JSON 字符串，数字、布尔值和日期可用单个无空格字面量。日期采用 `YYYY-MM-DD`。空值写成 `""`。
 - 提示可声明可选值、必填、上下界和最大长度。v0.1 的参考解释器识别中文提示词。可选值列表使用 ` (可选 "甲" / "乙")`，只列可选项。服务端最终校验所有约束。
 - `:locked` 字段不可填写。普通字段随提交动作一起发送，独立筛选字段可单独提交。省略字段表示保留原值，显式空字符串请求清空。
+
+### 字段值对照
+
+| 类型 | 页面值示例 | JSON 字段值 | 校验要点 |
+| --- | --- | --- | --- |
+| `text`、`search` | `"张三"` | `"张三"` | 文本长度与必填条件 |
+| `enum`、`select` | `"编辑员"` | `"编辑员"` | 保留选项原值，不传下标 |
+| `integer`、`number` | `2`、`12.5` | `2`、`12.5` | 整数性、有限值与上下界 |
+| `date` | `2028-02-29` | `"2028-02-29"` | 有效日历日期，无时区换算 |
+| `boolean` | `false` | `false` | 不能把 false 与省略混淆 |
+
+数值和布尔字段也可提交相应的字符串表达。解释器可以预检选项、字段名和可写性。业务服务必须再次校验，尤其是修改其他字段后联动变化的约束。
 
 ## 4. 操作引用
 

@@ -4,6 +4,8 @@
 
 ## 协议规范
 
+[协议中心](protocol/README.md) · [兼容性检查](protocol/conformance.md) · [最小 HTTP 示例](protocol/demo.mjs)
+
 - [AIML · AI 标记语言](protocol/aiml.md) 定义 Markdown 页面、字段、操作引用与解释器接口。
 - [AISP · AI 服务端页面](protocol/aisp.md) 定义数据交换、服务端执行与无状态渲染。
 - [完整交互示例](protocol/example.md) 展示读取、点击、失败回执与重新提交。可在仓库根目录执行 `npm test` 验证示例报文。
@@ -74,7 +76,7 @@ console.log(result.message, session.snapshot.markdown)
 
 ## Markdown 和表单
 
-`GET /ai/page` 提供当前版本、字段、取值范围和动作。[MarkdownBrowser](../packages/markdown-browser/README.md) 负责解析引用和业务字段、管理版本和上下文，支持 `open`、`read`、`click`、`submit`、`back`。Agent 可将单次选择直接交给 `execute`。已有传输层的客户端可用 `prepareAction` 生成请求体。每个请求都会重建对应的处理函数。参见[完整交互示例](../README.md#从-markdown-提交表单)。
+`GET /ai/page` 提供当前版本、字段、取值范围和动作。[MarkdownBrowser](../packages/markdown-browser/README.md) 负责解析引用和业务字段、管理版本和上下文，支持 `open`、`read`、`click`、`submit`、`back`。Agent 可将单次选择直接交给 `execute`。已有传输层的客户端可用 `prepareAction` 生成请求体。每个请求都会重建对应的处理函数。参见[完整交互示例](protocol/example.md)。
 
 - `Field` 使用声明中的 `name`。为 `Input`、`Select` 和 `Quantity` 的最后一个选项传入 `{ name: 'role' }` 等稳定名称。旧页面缺少名称时使用 `id` 或有效的字段标签。
 - 同一页字段名必须唯一。提供 `rowId` 后框架自动添加后缀，例如 `quantity.2`，提交时完整保留这个键。
@@ -83,7 +85,7 @@ console.log(result.message, session.snapshot.markdown)
 
 ## Agent 接入边界
 
-业务中间件只负责业务会话、页面渲染与操作校验。[Agent 服务](../examples/shared/agent-service.ts)在独立进程内加载模型并管理任务、日志和停止信号。启动时指定目标业务地址，Agent 只通过 `GET /ai/page` 和 `POST /ai/action` 与该地址交互。[实验台](../examples/shared/lab.ts)在浏览器合并业务快照和 Agent SSE 日志，并把任务和停止请求发往 Agent 端口。见[独立部署说明](../README.md#单独运行-agent)。
+业务中间件只负责业务会话、页面渲染与操作校验。[Agent 服务](../examples/shared/agent-service.ts)在独立进程内加载模型并管理任务、日志和停止信号。启动时指定目标业务地址，Agent 只通过 `GET /ai/page` 和 `POST /ai/action` 与该地址交互。[实验台](../examples/shared/lab.ts)在浏览器合并业务快照和 Agent SSE 日志，并把任务和停止请求发往 Agent 端口。见[独立部署说明](playground.md#单独运行-agent)。
 
 [解释器](../packages/markdown-browser/src/actions.ts) 只解析当前 Markdown。服务须返回 `text/markdown`，位置行版本须与 `X-Page-Version` 一致。提交响应首行提供成功或失败回执，空一行后是页面。核对页位置行带有 `核对（确认=1，返回=2）` 标记，两项均须指向当前页面的 click 链接。已有 HTTP 批量接口仍可供旧脚本使用，Pi 每轮只选一个可见操作。
 

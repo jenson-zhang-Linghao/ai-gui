@@ -4,11 +4,29 @@
 
 AI-GUI is a TypeScript framework for building applications that people and AI agents can operate together. The server renders one page definition as HTML for people and Markdown with numbered actions for agents. Both use the same server-side state, validation rules and page version.
 
-![Order dashboard, Markdown view and agent console](docs/stats.png)
+The Agent uses HTTP and Markdown. It needs no graphical browser, DOM access or screen automation. The visual console is optional.
+
+![User management, numbered Markdown actions and execution receipts](docs/users.png)
+
+| Package | Purpose |
+| --- | --- |
+| [@linghao-ai/ai-gui](https://www.npmjs.com/package/@linghao-ai/ai-gui) | Server-side page programs, action handling, HTML and Markdown rendering |
+| [@linghao-ai/markdown-browser](https://www.npmjs.com/package/@linghao-ai/markdown-browser) | Dependency-free interpreter that resolves numbered links and submits business fields |
 
 ## Protocol drafts
 
-[AIML (AI Markup Language)](docs/protocol/aiml.md) defines a Markdown page, fields, action references and interpreter behavior. [AISP (AI Server Pages)](docs/protocol/aisp.md) defines the HTTP exchange, server-side page reconstruction, action handling and rendering. The [worked example](docs/protocol/example.md) follows one user edit through validation and submission. Both v0.1 drafts are in Chinese.
+[AIML (AI Markup Language)](docs/protocol/aiml.md) defines a Markdown page, fields, action references and interpreter behavior. [AISP (AI Server Pages)](docs/protocol/aisp.md) defines the HTTP exchange, server-side page reconstruction, action handling and rendering. The [worked example](docs/protocol/example.md) follows one user edit through validation and submission. Both v0.1 drafts are in Chinese. See the [protocol guide](docs/protocol/README.md) and [compatibility checklist](docs/protocol/conformance.md).
+
+For example, a server might return this excerpt from a user form.
+
+```md
+[name:text] 姓名 = "张三" (必填)
+[保存][3]
+
+[3]: action:user.save?id=101 "submit"
+```
+
+The interpreter presents `[保存](submit:3)` to the Agent. When the Agent chooses `submit(3, { name: "张三丰" })`, the interpreter resolves `user.save` and ID `101`, attaches the current version and opaque view, and submits one JSON request. The server reconstructs the page, verifies the target and returns a receipt with a fresh page. A number can point to a different operation on the next page.
 
 ## Quick start
 
@@ -25,6 +43,15 @@ The [commerce example](http://127.0.0.1:5173/) opens on a menu of order, custome
 
 Each tab carries its own encrypted view. Replicas reconstruct state from deterministic initial data and changes in the request. Configure identical AI_GUI_VIEW_KEY values (32 random bytes in Base64) for all business workers. Without a configured key, restarting invalidates old contexts. Replaying a valid earlier view can create an independent branch. Run these examples locally with simulated data.
 
+### Run without a graphical browser
+
+From the repository root after `npm ci`, run the [minimal example](docs/protocol/demo.mjs). It starts a temporary HTTP service, reads a lamp page, selects the toggle by its visible label, checks the new state and exits. No model key is needed.
+
+```sh
+npm run build:framework
+node docs/protocol/demo.mjs
+```
+
 ## Try a task without a model
 
 1. Open the task list. The **添加** (Add) button is disabled and the corresponding Markdown action explains that the task title is missing.
@@ -36,7 +63,7 @@ Switch from **AI 视图** to **原始 MD** to inspect the raw Markdown and numbe
 
 Open `/ai/view` for the standalone HTML form. It works with JavaScript disabled. Form posts to `/ai/ui-action` return HTML. Agents read `/ai/page` and post to `/ai/action` for Markdown without a connected browser.
 
-The console accepts local commands such as `read()` and `open("/tasks")`. The standalone [MarkdownBrowser](packages/markdown-browser/README.md) owns the current Markdown, references and version. The model sees short links like `[添加](submit:2)`. Calling `browser.submit(2, { title: "Prepare report" })` resolves the number locally and sends one business request, e.g. `{"version":2,"view":"...","action":"task.add","params":{},"fields":{"title":"Prepare report"}}`. Only the client carries the full view between requests. The model never needs the encrypted context or the definitions.
+The console accepts local commands such as `read()` and `open("/tasks")`. The standalone [MarkdownBrowser](packages/markdown-browser/README.md) owns the current Markdown, references and version. The model sees short links like `[添加](submit:2)`. Calling `browser.submit(2, { title: "Prepare report" })` resolves the number locally and sends one business request, e.g. `{"version":2,"view":"...","action":"task.add","params":{},"fields":{"title":"Prepare report"}}`. The interpreter keeps the view between requests. The model never needs the encrypted context or the definitions.
 
 ## Optional model integration
 

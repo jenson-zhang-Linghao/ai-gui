@@ -1,8 +1,10 @@
 # AI-GUI 的 MDX 开发规范
 
+MDX 是服务端模板。模板输出的字段与操作遵循 [AIML](protocol/aiml.md)，后端按 [AISP](protocol/aisp.md) 处理提交。独立解释器只读取渲染结果，无需加载模板或 React。
+
 ## 先改一个页面
 
-运行 `npm ci`、`npm run dev`。打开[订单查询](http://127.0.0.1:5173/orders)，在 [orders.ai.mdx](../examples/commerce/pages/orders.ai.mdx) 里把 `<Filters />` 改成 `<Filters title="订单筛选与操作" />`。保存后重新打开该页，查看「AI 视图」的标题变化。也可读取 `GET /ai/page` 检查输出。开发时修改服务端模块会重启 Vite，重置内存里的模拟数据。
+运行 `npm ci`、`npm run dev`。打开[订单查询](http://127.0.0.1:5173/orders)，在 [orders.ai.mdx](../examples/commerce/pages/orders.ai.mdx) 里把 `<Filters />` 改成 `<Filters title="订单筛选与操作" />`。保存后重新打开该页，查看「AI 视图」的标题变化。可切换到「原始 MD」检查当前订单页的完整引用。未附带上下文的 `GET /ai/page` 读取初始页。开发服务重启后，使用临时密钥的旧上下文会失效。
 
 下例是一份完整的订单查询模板。标题、说明、区块次序都可以在模板中编辑。
 
@@ -66,7 +68,9 @@
 
 服务端根据当前版本生成 HTML 和 Markdown。浏览器只显示结果、提交操作。订单实验台的 `view=iframe` 和 `view=single` 选项只改变 HTML 所在的容器。独立业务页 `/ai/view` 支持原生表单提交。
 
-Pi Agent 在服务端直接读取 Markdown，外部程序可使用 `/ai/page` 和 `/ai/action`。两种方式均可在没有浏览器连接时运行。实验台 AI 视图展示完整页面，控制台的「调用明细」展示实际提供给模型的全量、增量或回执。确认页强制使用全量。
+MDX 组件先生成带编号的正文，例如 `[保存](submit:3)`。服务端输出 AIML 时将它写成 `[保存][3]`，并在文末追加定义，例如 `[3]: action:user.save?id=101 "submit"`。模板作者无需手写查询串或维护编号表。
+
+Pi Agent 通过 MarkdownBrowser 调用 `/ai/page` 和 `/ai/action`，可在没有浏览器连接时运行。实验台「原始 MD」展示带引用定义的服务端原文，「AI 视图」展示解释后的完整正文，控制台的「调用明细」展示实际提供给模型的全量、增量或回执。确认页强制使用全量。
 
 ## 验证
 
