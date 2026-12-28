@@ -1,0 +1,26 @@
+.agent-toggle {margin-left:16px; color:var(--blue)}
+.agent-notice {margin:14px 0 22px; font-size:12px; line-height:1.7; color:var(--secondary)}
+.task-error {display:flex;align-items:center;gap:8px;color:#b52435;margin-bottom:10px}
+.tasks .terminal header {white-space:nowrap}
+.tasks .feature-menu {grid-auto-rows:110px}
+.tasks .ai header .icon {margin-left:auto}
+.tasks td:first-child {overflow-wrap:anywhere}
+.tasks [data-path="/done"] table {margin-top:var(--pad)}
+.tasks .gui-row:has(.gui-field) {align-items:flex-end}
+.tasks .gui-row:has(.gui-field) :is(strong,small) {align-self:center}
+.tasks .planned-date {display:flex;gap:3px;align-items:center}
+.tasks .planned-date input {width:140px}
+.tasks .planned-date button {flex:none}
+.tasks th:first-child {width:37%}
+.tasks [data-path="/plan"] .gui-row>strong {flex-basis:7em}
+@media (max-width:560px) {
+  .page-nav {grid-template-columns:repeat(4,minmax(0,1fr));height:40px}
+  .page-nav button {padding:0 2px}
+}
+.tasks .gui-tree {container-type:inline-size}
+@container (max-width:390px) {
+  .tasks .gui-row:has(.gui-field) {display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px}
+  .tasks .gui-row>strong {grid-column:2 / -1}
+  .tasks .gui-field {grid-column:1 / 3}
+  .tasks .gui-field {display:flex;align-items:center;flex-wrap:wrap}
+}

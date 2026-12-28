@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+
+examples/*/generated/
+
+dist-tasks/
+packages/ai-gui/src/mdx/default.generated.js
+ai-gui-*.tgz
+
+# Local credentials and machine-specific settings
+.env
+.env.*
+!.env.example
+.npmrc
+config.local.toml
+*.key
+*.pem
+*.p12
+*.pfx

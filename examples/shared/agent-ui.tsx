@@ -1,0 +1,54 @@
+import React, { useState } from 'react'
+import { ChevronDown, Sparkles, Square } from 'lucide-react'
+import type { AgentStatus } from 'ai-gui'
+
+export function AgentPrompt({ task, setTask, examples, placeholder, busy, connected, requestTask, stop }: {
+  task: string
+  setTask: (value: string) => void
+  examples: string[]
+  placeholder: string
+  busy: boolean
+  connected: boolean
+  requestTask: (text: string) => void
+  stop: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  function submit() {
+    setOpen(false)
+    requestTask(task)
+  }
+  return <form className="task" onSubmit={e => { e.preventDefault(); if (!busy) submit() }}>
+    <div className="task-input" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+      onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}>
+      <input aria-label="AI 任务" placeholder={placeholder}
+        value={task} onChange={e => setTask(e.target.value)} onFocus={e => e.target.select()} readOnly={busy} maxLength={400}/>
+      <button type="button" aria-label="选择 AI 任务示例" className="icon" disabled={busy}
+        onClick={() => setOpen(!open)} aria-expanded={open}><ChevronDown/></button>
+      {open && <div className="task-menu">
+        {examples.map(t =>
+          <button type="button" key={t} onClick={() => { setTask(t); setOpen(false) }}>{t}</button>)}
+      </div>}
+    </div>
+    {busy ? <button type="button" className="primary" onClick={stop}><Square size={13} fill="currentColor"/>停止任务</button>
+      : <button className="primary" disabled={!connected || !task.trim()}><Sparkles size={16}/>执行任务</button>}
+  </form>
+}
+
+export function AgentUsage({ agent }: { agent?: AgentStatus }) {
+  return <>
+    <h2>Pi Agent 调用明细</h2>
+    <p>最近任务共 {agent?.calls} 次调用，消耗 {agent?.tokens.toLocaleString()} tokens。展开可查看每轮的 Markdown、模型回复与工具调用和实际执行结果。用量包含任务、提示词、简短历史及回复。</p>
+    {agent?.rounds.map((r, i) => <details key={i} className="round">
+      <summary>第 {i + 1} 轮 · {{ full: '全页', delta: '增量', receipt: '回执' }[r.mode]} · {r.commands.length} 步 <b>{r.tokens} tokens</b></summary>
+      <div>输入 {r.input ?? '—'} · 输出 {r.output ?? '—'}</div>
+      <h4>页面 Markdown</h4>
+      <pre>{r.markdown}</pre>
+      <h4>模型回复与工具调用</h4>
+      <pre>{r.reply}</pre>
+      <h4>实际执行</h4>
+      <code>{r.commands.join(' → ') || '无页面操作'}</code>
+      {r.result && <div>{r.result}</div>}
+      {r.cut && <p>{r.cut}</p>}
+    </details>)}
+  </>
+}

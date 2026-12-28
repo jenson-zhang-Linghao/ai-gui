@@ -1,0 +1,49 @@
+{
+  "name": "ai-gui-examples",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:framework": "npm run build --workspace ai-gui",
+    "pack:framework": "npm pack --workspace ai-gui",
+    "test:package": "node scripts/test-package.mjs",
+    "premdx": "npm run build:framework",
+    "mdx": "node scripts/compile-mdx.mjs",
+    "predev": "npm run mdx",
+    "prebuild": "npm run mdx",
+    "prepreview": "npm run mdx",
+    "pretest": "npm run mdx",
+    "preverify:ai": "npm run mdx",
+    "dev:tasks": "npm run dev -- --mode tasks --port 5174",
+    "build:tasks": "npm run build -- --mode tasks",
+    "preview:tasks": "npm run preview -- --mode tasks --port 4174",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "verify:ai": "node --import tsx examples/verify-ai.mjs",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "ai-gui": "0.4.0",
+    "@earendil-works/pi-agent-core": "1.12.0",
+    "@earendil-works/pi-ai": "1.12.0",
+    "@earendil-works/pi-schema": "1.12.0",
+    "@mdx-js/mdx": "3.1.1",
+    "gpt-tokenizer": "^3.0.0",
+    "lucide-react": "1.91.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "smol-toml": "^1.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.3",
+    "tsx": "4.22.4",
+    "typescript": "5.9.3",
+    "vite": "7.3.2"
+  },
+  "workspaces": [
+    "packages/ai-gui"
+  ]
+}
