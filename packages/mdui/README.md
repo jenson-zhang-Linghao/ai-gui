@@ -2,6 +2,16 @@
 
 服务端用一份页面声明生成 HTML 表单和可操作的 Markdown。HTTP 客户端携带页面上下文，服务端按请求恢复状态并运行事件处理函数。
 
+## 从 0.6 升级到 0.7
+
+HTML 和 MDL 可以分别编写服务端模板，共用同一份业务数据和事件处理函数。原有的通用模板和 `*.ai.mdx` 文件仍可使用。
+
+- 在 `createHuman` 中按路径注册菜单、列表、编辑页、弹窗或组件树的 HTML 模板。
+- 用 `List` 提供具名行数据，在 `*.mdl.mdx` 中使用 `Text`、`Field`、`Action`、`Form` 和 `Rows` 编写页面。
+- 在 [订单示例](https://github.com/jenson-zhang-Linghao/mdui/tree/main/examples/commerce/pages) 中对照 `orders.html.tsx`、`orders.mdl.mdx` 和 `orders.page.ts`。更多用法见[模板指南](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/mdx.md)。
+
+MDL 和 MDSP 协议版本保持 v0.2，解释器继续使用 `@linghao-ai/markdown-browser@0.2.1`。
+
 ## 从 0.5 升级到 0.6
 
 框架包更名为 `@linghao-ai/mdui`。安装新包后，将旧的 `@linghao-ai/ai-gui` 导入及其子路径统一替换为新包名，重新编译 MDX 模板。Vite 插件可使用 `mdui`，原有 `aiGui` 导出继续可用。`AI_GUI_VIEW_KEY` 和 HTTP 路径保持不变。

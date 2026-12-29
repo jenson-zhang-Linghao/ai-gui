@@ -98,6 +98,6 @@ npm run pack:framework
 npm run test:package
 ```
 
-The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.2.1.tgz ./linghao-ai-mdui-0.6.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
+The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.2.1.tgz ./linghao-ai-mdui-0.7.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
 
 Use `npm run preview` or `npm run preview:tasks` to serve the builds with the required Node middleware. Static hosting alone cannot run the session and action endpoints.

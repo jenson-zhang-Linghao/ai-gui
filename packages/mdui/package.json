@@ -1,6 +1,6 @@
 {
   "name": "@linghao-ai/mdui",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "description": "Render HTML and MDL from one TypeScript page and handle MDSP actions on the server.",
   "repository": {

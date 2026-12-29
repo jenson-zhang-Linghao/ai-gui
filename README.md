@@ -127,7 +127,7 @@ if (!reply.ok) throw Error(reply.message)
 console.log(browser.markdown)
 ```
 
-要接入自己的业务，先看[从零声明一个应用](docs/framework.md#从零声明一个应用)、[服务端 MDX 模板](docs/mdx.md)和[完整的客户端与服务端示例](docs/protocol/demo.mjs)。从旧包升级可查阅[迁移要点](packages/mdui/README.md#从-05-升级到-06)。
+要接入自己的业务，先看[从零声明一个应用](docs/framework.md#从零声明一个应用)、[服务端 MDX 模板](docs/mdx.md)和[完整的客户端与服务端示例](docs/protocol/demo.mjs)。从旧包升级可查阅[迁移要点](packages/mdui/README.md#从-06-升级到-07)。
 
 ## 单独运行 Agent
 
