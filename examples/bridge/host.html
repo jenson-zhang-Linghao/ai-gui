@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="peer" content="__PEER_ORIGIN__">
+  <title>MDUI Bridge · 双向操作台</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header><strong><i>M</i> MDUI Bridge</strong><span id="status" role="status">正在连接</span></header>
+  <main>
+    <p class="eyebrow">CRM &nbsp; / &nbsp; 跨域工作台</p>
+    <h1>客户登记</h1>
+    <p>从任意一侧登记客户，观察另一侧的名单和页面版本。</p>
+    <div class="columns">
+      <section class="panel">
+        <h2>MarkdownBrowser <small id="version"></small></h2>
+        <div class="tools">
+          <button id="open">打开登记页</button><button id="back">返回</button><button id="read">刷新</button>
+        </div>
+        <pre id="markdown" aria-live="polite"></pre>
+        <form id="register">
+          <input id="name" aria-label="宿主姓名" maxlength="40" placeholder="输入客户姓名" required>
+          <button class="primary">提交登记</button>
+        </form>
+        <div class="tools">
+          <button id="highlight">高亮姓名</button><button id="focus">聚焦姓名</button>
+        </div>
+      </section>
+      <section class="panel embedded">
+        <h2>第三方 CRM <small>iframe</small></h2>
+        <iframe title="第三方 CRM"></iframe>
+      </section>
+    </div>
+    <footer><strong>最近消息</strong><span id="log" aria-live="polite">等待 iframe 就绪</span></footer>
+  </main>
+  <script type="module" src="/host.ts"></script>
+</body>
+</html>

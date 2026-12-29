@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="peer" content="__PEER_ORIGIN__">
+  <title>星河商贸 · CRM</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="app">
+  <article>
+    <div class="row"><strong id="company">连接中</strong><small id="version"></small></div>
+    <button id="open" hidden>客户登记</button>
+    <section id="customers" hidden>
+      <div class="row"><h3>客户名单</h3><button id="back">返回菜单</button></div>
+      <ul></ul>
+      <form>
+        <input placeholder="输入客户姓名" maxlength="40" aria-label="客户姓名" required>
+        <button class="primary">登记</button>
+      </form>
+    </section>
+    <p role="status" id="notice"></p>
+  </article>
+  <script type="module" src="/app.ts"></script>
+</body>
+</html>

@@ -43,6 +43,12 @@ try {
   assert.deepEqual(readdirSync(pkg).sort(), ['README.md', 'bin', 'dist', 'package.json'])
   const help = execFileSync('npx', ['--offline', 'mdui', 'serve', '--help'], { cwd, encoding: 'utf8' })
   assert.match(help, /mdui serve/)
+  write('bridge.mjs', `
+    import assert from 'node:assert/strict'
+    import { createAppBridge, createHostBridge, connectMarkdownBrowser } from '@linghao-ai/mdui/bridge'
+    for (const fn of [createAppBridge, createHostBridge, connectMarkdownBrowser]) assert.equal(typeof fn, 'function')
+  `)
+  run(process.execPath, ['bridge.mjs'])
   const examples = readFileSync(join(pkg, 'README.md'), 'utf8').split('```js\n').slice(1).map(s => s.split('```')[0])
   const [example, tree, fields] = examples
   write('core.mjs', example + `
@@ -110,6 +116,15 @@ try {
   write('menu.mdl.mdx', readFileSync('examples/commerce/pages/menu.mdl.mdx', 'utf8'))
   write('check.ts', `
     import { mdui } from '@linghao-ai/mdui/vite'
+    import { createAppBridge, createHostBridge, connectMarkdownBrowser } from '@linghao-ai/mdui/bridge'
+    import { MarkdownBrowser } from '@linghao-ai/markdown-browser'
+    const origin = 'https://crm.example'
+    const bridge = createHostBridge({ iframe: document.createElement('iframe'), origin, appCode: 'crm' })
+    const session = connectMarkdownBrowser(bridge, new MarkdownBrowser({ url: origin }), {
+      actions: { customers: b => b.open('/customers') }, onError: console.error,
+    })
+    session.run(b => b.submit(1, { name: 'Alice' }))
+    createAppBridge({ appCode: 'crm', origin }).on('sync', page => page.version)
     import { createHtmlRenderer } from '@linghao-ai/mdui/ssr'
     import { createSession, createMiddleware } from '@linghao-ai/mdui/server'
     import { defineApp, definePage } from '@linghao-ai/mdui'

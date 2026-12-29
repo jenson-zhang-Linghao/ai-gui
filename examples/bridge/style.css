@@ -1,0 +1,41 @@
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body { margin:0; color:#19332f; background:#f3f6f4; font:15px/1.6 system-ui,sans-serif }
+header,.row,h2 { display:flex; justify-content:space-between; align-items:center; gap:12px }
+header { padding:17px max(5%, (100% - 1100px)/2); border-bottom:1px solid #dbe4df; background:white }
+header strong { font-size:18px }
+i,b { display:inline-grid; place-items:center; width:34px; height:34px; border-radius:10px; margin-right:9px; font-style:normal; color:white; background:#107766 }
+#status,small { font-size:13px; font-weight:500; background:#e2f4ec; color:#126453; padding:3px 11px; border-radius:12px }
+main { width:90%; max-width:1100px; margin:42px auto }
+h1,h2,h3,p { margin:0 }
+p,footer { color:#596d68 }
+.eyebrow { font-size:12px; color:#107766; letter-spacing:2px; font-weight:700 }
+h1 { font-size:32px; margin:4px 0 }
+.columns { display:grid; grid-template-columns:1fr 1fr; gap:22px; margin:28px 0 18px }
+.panel { background:white; border:1px solid #dbe4df; border-radius:16px; min-width:0; padding:22px }
+h2 { font-size:18px; margin-bottom:18px }
+button,input { font:inherit; font-size:14px; border:1px solid #ccd8d4; border-radius:8px; padding:8px 13px; background:white; color:inherit }
+button { cursor:pointer }
+button:hover:enabled { background:#e2f4ec }
+button:disabled { opacity:.45; cursor:default }
+button.primary { background:#107766; border-color:#107766; color:white }
+button.primary:hover { background:#075448 }
+form,.tools,footer { display:flex; gap:10px; flex-wrap:wrap }
+input { flex:1; min-width:100px }
+input.highlight { background:#fff3d4; box-shadow:0 0 0 3px #e5b237 }
+input:focus { outline:2px solid #107766 }
+pre { background:#122d29; color:#dbf7ed; font:14px/1.7 ui-monospace,monospace; padding:18px; border-radius:11px; overflow-wrap:anywhere; white-space:pre-wrap; min-height:220px }
+form { margin:18px 0 }
+iframe { display:block; border:0; width:100%; min-height:270px }
+.embedded h2 { padding-bottom:17px; border-bottom:1px solid #e0e7e4 }
+.app { background:white }
+article { padding:4px; overflow-wrap:anywhere }
+.row { margin-bottom:18px }
+#company { font-size:21px }
+ul { padding:0; list-style:none }
+li { padding:10px 0; border-bottom:1px solid #e0e7e4 }
+b { background:#e5f2ef; color:#146054; border-radius:50%; font-size:14px }
+li:nth-child(even) b { background:#e9ecfa; color:#3e4a95 }
+#notice,footer { font-size:13px; margin-top:15px }
+.error { color:#b43328 }
+@media(max-width:800px) { .columns { grid-template-columns:1fr } main { margin:20px auto } .panel { padding:15px } }

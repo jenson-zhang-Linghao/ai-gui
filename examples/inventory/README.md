@@ -39,7 +39,7 @@ PORT=5195 MDUI_BASE_PATH=/ai/inventory node examples/inventory/client.mjs
 将示例目录复制到仓库外。使用工作区尚未发布的接口时，先在仓库根目录运行 `npm run pack:framework`，再在新项目中执行以下命令。`REPO` 指向仓库根目录。
 
 ```sh
-npm install "$REPO/linghao-ai-markdown-browser-0.5.0.tgz" "$REPO/linghao-ai-mdui-0.9.0.tgz"
+npm install "$REPO/linghao-ai-markdown-browser-0.5.0.tgz" "$REPO/linghao-ai-mdui-0.10.0.tgz"
 npm run build
 npx mdui serve ./dist/ai/inventory.mjs
 ```

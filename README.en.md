@@ -16,6 +16,8 @@ The Agent uses HTTP and Markdown. It needs no graphical browser, DOM access or s
 
 For [MCP access](docs/mcp.md), configure the client to launch `npx -y @linghao-ai/mdui-mcp@0.2.0` over stdio. Set `MDUI_URL` to the business origin, for example `http://127.0.0.1:5173`, and pass an optional bearer token in `MDUI_TOKEN` through the host. Start a separate process for each independent task or user. The first call to `open` with `{}` returns the home page.
 
+Run `npm run dev:bridge` to try the [cross-origin CRM](examples/bridge/README.md) at [127.0.0.1:5210](http://127.0.0.1:5210/). The host uses one MarkdownBrowser for both sides. The iframe receives selected display data and sends versioned actions. See the [Bridge protocol](docs/protocol/bridge.md).
+
 The [inventory example](examples/inventory/README.md) uses `build.aiOnly: true` to build a Node module without HTML, React or an MDX compiler. Run `npm run build:inventory`, then `npx mdui serve ./examples/inventory/dist/ai/inventory.mjs`. Run `node examples/inventory/client.mjs` in another terminal to inspect stock and take one item. The local CLI accepts `--port`, `--base-path` and `--context` (a JSON file). Only load trusted modules.
 
 The [CRM example](examples/crm/README.md) builds a Web entry and a single Node module. Run `npm run build:crm` and `npm run start:crm`, then run `node examples/crm/client.mjs` in another terminal to register a customer. The host mounts `examples/crm/dist/ai/crm.mjs` with `createModuleMiddleware` and supplies the MDUI runtime. Only serve `dist/web/` as static files.
@@ -26,7 +28,7 @@ MarkdownBrowser 0.4.0 supports [per-instance headers and custom fetch](packages/
 
 ## Business API prefix
 
-MDUI 0.9.0, MarkdownBrowser 0.5.0 and mdui-mcp 0.2.0 default to `/mdui`. Pass the same `basePath` to the middleware, browser and React client. Set `MDUI_BASE_PATH` for the MCP CLI. To connect to a previous release, explicitly select `/ai`. Only the configured prefix is mounted. Application routes such as `/ai/customers` are available with the default mount.
+MDUI 0.10.0, MarkdownBrowser 0.5.0 and mdui-mcp 0.2.0 default to `/mdui`. Pass the same `basePath` to the middleware, browser and React client. Set `MDUI_BASE_PATH` for the MCP CLI. To connect to a server using the legacy prefix, explicitly select `/ai`. Only the configured prefix is mounted. Application routes such as `/ai/customers` are available with the default mount.
 
 ## Protocol drafts
 
@@ -113,6 +115,6 @@ npm run pack:framework
 npm run test:package
 ```
 
-The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.5.0.tgz ./linghao-ai-mdui-0.9.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
+The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.5.0.tgz ./linghao-ai-mdui-0.10.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
 
 Use `npm run preview` or `npm run preview:tasks` to serve the builds with the required Node middleware. Static hosting alone cannot run the session and action endpoints.

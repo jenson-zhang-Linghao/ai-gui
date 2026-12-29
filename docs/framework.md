@@ -8,6 +8,7 @@
 
 - [MDL · Markdown 页面描述语言](protocol/mdl.md) 定义 Markdown 页面、字段、操作引用与解释器接口。
 - [MDSP · Markdown 服务端页面](protocol/mdsp.md) 定义数据交换、服务端执行与无状态渲染。
+- [MDUI Bridge v1](protocol/bridge.md) 连接宿主和跨域 iframe，通过同一个 MarkdownBrowser 执行双方操作。
 - [完整交互示例](protocol/example.md) 展示读取、点击、失败回执与重新提交。可在仓库根目录执行 `npm test` 验证示例报文。
 
 ## 选择示例
@@ -141,7 +142,7 @@ const middleware = createModuleMiddleware(crm, {
 
 ## 业务接口前缀
 
-MDUI 0.9.0、MarkdownBrowser 0.5.0 和 mdui-mcp 0.2.0 默认使用 `/mdui`。运行 `MDUI_BASE_PATH=/crm/api npm run dev` 可让实验台和 Pi Agent 一起改用 `/crm/api`。构建和预览时使用相同的环境变量，前端在构建时读取它。独立 Agent 服务的 `/ai/task`、`/ai/events` 等管理接口保持原路径。
+MDUI 0.10.0、MarkdownBrowser 0.5.0 和 mdui-mcp 0.2.0 默认使用 `/mdui`。运行 `MDUI_BASE_PATH=/crm/api npm run dev` 可让实验台和 Pi Agent 一起改用 `/crm/api`。构建和预览时使用相同的环境变量，前端在构建时读取它。独立 Agent 服务的 `/ai/task`、`/ai/events` 等管理接口保持原路径。
 
 在自己的项目中，分别给服务端和客户端传入相同的 `basePath`。下面三个片段使用同一个挂载点。
 

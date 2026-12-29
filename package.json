@@ -1,6 +1,6 @@
 {
   "name": "mdui-examples",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,6 +20,9 @@
     "preverify:ai": "npm run mdx",
     "build:inventory": "npm run build:framework && npm --prefix examples/inventory run build",
     "start:inventory": "npm --prefix examples/inventory start",
+    "build:bridge": "npm run build:crm && vite build examples/bridge",
+    "dev:bridge": "npm run build:bridge && node examples/bridge/server.mjs",
+    "test:bridge": "npm run build:bridge && node --test examples/bridge/browser.test.mjs",
     "dev:crm": "npm run build:framework && npm --prefix examples/crm run dev",
     "build:crm": "npm run build:framework && npm --prefix examples/crm run build",
     "start:crm": "npm --prefix examples/crm start",
@@ -42,7 +45,7 @@
     "@earendil-works/pi-agent-core": "1.12.0",
     "@earendil-works/pi-ai": "1.12.0",
     "@earendil-works/pi-schema": "1.12.0",
-    "@linghao-ai/mdui": "0.9.0",
+    "@linghao-ai/mdui": "0.10.0",
     "@linghao-ai/markdown-browser": "0.5.0",
     "@mdx-js/mdx": "3.1.1",
     "gpt-tokenizer": "^3.0.0",
@@ -55,6 +58,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.3",
+    "playwright": "1.61.1",
     "tsx": "4.22.4",
     "typescript": "5.9.3",
     "vite": "7.3.2"

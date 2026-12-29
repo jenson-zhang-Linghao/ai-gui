@@ -85,6 +85,8 @@
 
 ## iframe 与单页面模式
 
+跨域接入请使用[独立的 Bridge 示例](../examples/bridge/README.md)。下面的订单实验台使用同源 iframe。
+
 从[默认的 iframe 模式](http://127.0.0.1:5173/?view=iframe)或[单页面模式](http://127.0.0.1:5173/?view=single)打开功能菜单。人类视图顶部的「页面布局」可随时切换。五个业务入口统一使用选定的布局，功能菜单、Markdown 和 Pi 控制台都在外层。
 
 两种模式读取同一份 TypeScript 会话状态，切换布局保留当前页面、筛选、草稿和弹窗。两种布局的人类视图都通过 `/mdui/view-events` 按需读取 HTML，通过 `/mdui/ui-action` 提交带版本的操作。父页和子页无需相互发消息。Pi 通过 HTTP 读取 Markdown 并逐页操作，两种模式使用同一套七场景复测。

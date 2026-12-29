@@ -60,7 +60,7 @@ const middleware = createModuleMiddleware(crm, {
 将示例源码复制到一个新目录。若使用尚未发布的工作区版本，先在仓库根目录执行 `npm run pack:framework`，再在新目录使用两个本地包安装依赖。下例中的 `REPO` 指向仓库根目录。
 
 ```sh
-npm install "$REPO/linghao-ai-markdown-browser-0.5.0.tgz" "$REPO/linghao-ai-mdui-0.9.0.tgz"
+npm install "$REPO/linghao-ai-markdown-browser-0.5.0.tgz" "$REPO/linghao-ai-mdui-0.10.0.tgz"
 npm run dev
 ```
 

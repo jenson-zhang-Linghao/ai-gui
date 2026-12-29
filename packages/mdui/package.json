@@ -1,6 +1,6 @@
 {
   "name": "@linghao-ai/mdui",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "type": "module",
   "description": "Render HTML and MDL from one TypeScript page and handle MDSP actions on the server.",
   "repository": {
@@ -27,6 +27,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "import": "./dist/bridge.js"
     },
     "./protocol": {
       "types": "./dist/protocol.d.ts",

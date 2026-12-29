@@ -40,9 +40,13 @@ console.log(result.status, session.snapshot.markdown)
 
 Node 宿主可从 `@linghao-ai/mdui/server` 导入 `createModuleMiddleware`，用 `createModuleMiddleware(crm, { context, basePath: '/ai/crm' })` 校验模块并挂载。默认页面作用域为 `code@version`。服务端需要兼容的 MDUI 运行时，执行已编译模板无需 Vite 或 MDX 编译器。参阅[模块规范](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/framework.md#第三方应用模块)和[完整 CRM 示例](https://github.com/jenson-zhang-Linghao/mdui/tree/main/examples/crm)。
 
+## 跨域 iframe 桥接
+
+`@linghao-ai/mdui/bridge` 提供 `createHostBridge`、`createAppBridge` 和 `connectMarkdownBrowser`。宿主通过 `session.run(b => b.open('/customers'))` 发起业务导航，iframe 通过 `app.emit('action', { action, version, data })` 报告业务意图。宿主只执行显式注册的操作，页面版本和请求队列由同一个 MarkdownBrowser 管理。无需共享 Cookie、页面上下文或 DOM。详见 [Bridge 协议](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/protocol/bridge.md) 和 [双端示例](https://github.com/jenson-zhang-Linghao/mdui/tree/main/examples/bridge)。
+
 ## 业务接口前缀
 
-MDUI 0.9.0 默认挂载在 `/mdui`。可用 `createMiddleware(app, { basePath: '/crm/api' })` 更改。中间件在挂载时检查业务路由与前缀是否冲突。默认允许 `/ai/customers`、`/menu`、`/page` 等业务路径。服务端生成的原生表单和样式链接自动使用所选前缀。
+MDUI 0.10.0 默认挂载在 `/mdui`。可用 `createMiddleware(app, { basePath: '/crm/api' })` 更改。中间件在挂载时检查业务路由与前缀是否冲突。默认允许 `/ai/customers`、`/menu`、`/page` 等业务路径。服务端生成的原生表单和样式链接自动使用所选前缀。
 
 MarkdownBrowser、React 和 MCP 需要配置相同前缀。旧部署可以显式选择 `/ai`。参阅[完整配置和升级步骤](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/framework.md#业务接口前缀)。
 
@@ -51,6 +55,7 @@ MarkdownBrowser、React 和 MCP 需要配置相同前缀。旧部署可以显式
 | 入口 | 用途 | 额外依赖 |
 | --- | --- | --- |
 | `@linghao-ai/mdui` | 页面、路由、应用、批处理和 Markdown 增量 | 无 |
+| `@linghao-ai/mdui/bridge` | 宿主与跨域 iframe 的消息、回执和 MarkdownBrowser 同步 | 浏览器，无需 React |
 | `@linghao-ai/mdui/server` | `createSession`、`createMiddleware`、`createModuleMiddleware`、SSE | Node.js，TS 项目使用 `@types/node` |
 | `@linghao-ai/mdui/ssr` | `createHtmlRenderer`、`createHuman` | React、React DOM 19.2、lucide-react 1.91 |
 | `@linghao-ai/mdui/react` | `ServerView`、`FrameView`、`useGuiSession` | React 19.2、lucide-react 1.91 |

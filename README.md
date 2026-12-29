@@ -49,6 +49,7 @@ npm run dev
 
 | 想试什么 | 运行方式 |
 | --- | --- |
+| MarkdownBrowser 与跨域 iframe 双向操作 | 运行 `npm run dev:bridge`，打开[宿主工作台](http://127.0.0.1:5210/)。[示例](examples/bridge/README.md) · [Bridge 协议](docs/protocol/bridge.md) |
 | 纯 AI 应用和 CLI 预览 | 运行 `npm run build:inventory` 和 `npx mdui serve ./examples/inventory/dist/ai/inventory.mjs`，另开终端运行 `node examples/inventory/client.mjs`。[库存盘点示例](examples/inventory/README.md) |
 | 打包并独立运行第三方应用 | 运行 `npm run build:crm` 和 `npm run start:crm`，打开[客户管理](http://127.0.0.1:5194/ai/crm/view)。[CRM 示例](examples/crm/README.md) · [模块规范](docs/framework.md#第三方应用模块) |
 | 无浏览器、无模型的端到端示例 | 在仓库运行 `npm run build:framework` 和 `node docs/protocol/demo.mjs`。脚本在本机临时端口启动服务，读取台灯状态、切换并断言结果 |
