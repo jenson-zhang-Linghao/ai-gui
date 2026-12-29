@@ -2,9 +2,10 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 
 // Same deployment key and scope on every replica. No per-client state here.
-export function contextCodec(scope: string, configured = process.env.AI_GUI_VIEW_KEY) {
+export function contextCodec(scope: string, configured = process.env.MDUI_VIEW_KEY ?? process.env.AI_GUI_VIEW_KEY) {
   const key = configured === undefined ? randomBytes(32) : Buffer.from(configured, 'base64url')
-  if (key.length !== 32) throw Error('AI_GUI_VIEW_KEY 应为 32 个随机字节的 Base64 编码')
+  if (key.length !== 32) throw Error('MDUI_VIEW_KEY 应为 32 个随机字节的 Base64 编码')
+  // This authenticated prefix is part of the v1 wire format. Keep existing views valid.
   const aad = Buffer.from('ai-gui/v1/' + scope)
   const limit = 1024 * 1024
   return {

@@ -35,5 +35,5 @@ export function mdui(options: PluginOptions = {}): Plugin {
   }
 }
 
-// Preserve existing Vite configurations when only the package import changes.
-export { mdui as aiGui }
+/** @deprecated Use mdui() instead. */
+export const aiGui = mdui

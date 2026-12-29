@@ -23,6 +23,7 @@ const app = spawn(process.execPath, [vite, ...(preview ? ['preview'] : []), '--h
     value !== '--port' && !value.startsWith('--port=') && args[i - 1] !== '--port' && value !== '--strictPort')],
   { env, stdio: 'inherit' })
 const agentEnv = { ...process.env }
+delete agentEnv.MDUI_VIEW_KEY
 delete agentEnv.AI_GUI_VIEW_KEY
 const agent = spawn(process.execPath, ['--import', 'tsx', 'examples/agent-server.ts',
   'http://127.0.0.1:' + port, String(agentPort), option('--mode') ?? 'commerce'], { env: agentEnv, stdio: 'inherit' })

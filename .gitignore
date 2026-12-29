@@ -9,9 +9,7 @@ dist-tasks/
 dist-files/
 dist-agent/
 packages/mdui/src/mdx/default.generated.js
-ai-gui-*.tgz
-linghao-ai-ai-gui-*.tgz
-linghao-ai-mdui-*.tgz
+/*.tgz
 
 # Local credentials and machine-specific settings
 .env
@@ -23,4 +21,3 @@ config.local.toml
 *.pem
 *.p12
 *.pfx
-linghao-ai-markdown-browser-*.tgz

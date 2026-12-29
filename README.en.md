@@ -49,7 +49,7 @@ npm run dev
 
 The [commerce example](http://127.0.0.1:5173/) opens on a menu of order, customer, reporting and user management pages. For a smaller example, run `npm run dev:tasks` in a second terminal and open the [task list](http://127.0.0.1:5174/tasks) or the [agent console](http://127.0.0.1:5174/tasks?view=agent). Both demos have Chinese interfaces.
 
-Each tab carries its own encrypted view. Replicas reconstruct state from deterministic initial data and changes in the request. Configure identical AI_GUI_VIEW_KEY values (32 random bytes in Base64) for all business workers. Without a configured key, restarting invalidates old contexts. Replaying a valid earlier view can create an independent branch. Run these examples locally with simulated data.
+Each tab carries its own encrypted view. Replicas reconstruct state from deterministic initial data and changes in the request. Configure identical `MDUI_VIEW_KEY` values (32 random bytes in Base64) for all business workers. For npm versions up to 0.8.1, see the [legacy key setting](packages/mdui/README.md#旧项目迁移). Without a configured key, restarting invalidates old contexts. Replaying a valid earlier view can create an independent branch. Run these examples locally with simulated data.
 
 ### Run without a graphical browser
 

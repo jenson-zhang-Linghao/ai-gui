@@ -13,9 +13,17 @@ import { createAgentService } from '../examples/shared/agent-service'
 import { config, scripted, click, call } from './pi-stream'
 import { client } from './http'
 
-async function worker(t: TestContext, key: string) {
+async function worker(t: TestContext, key: string, legacy = false) {
+  const env = { ...process.env }
+  if (legacy) {
+    delete env.MDUI_VIEW_KEY
+    env.AI_GUI_VIEW_KEY = key
+  } else {
+    env.MDUI_VIEW_KEY = key
+    env.AI_GUI_VIEW_KEY = 'ignored'
+  }
   const child = fork('tests/stateless-worker.ts', {
-    env: { ...process.env, AI_GUI_VIEW_KEY: key }, execArgv: ['--import', 'tsx'],
+    env, execArgv: ['--import', 'tsx'],
   })
   t.after(() => { if (child.connected) child.disconnect() })
   const [origin] = await once(child, 'message', { signal: AbortSignal.timeout(8000) })
@@ -24,7 +32,8 @@ async function worker(t: TestContext, key: string) {
 
 test('无存储轮询两个独立业务进程，模型只收短编号，页面回传到发起任务的客户端', { timeout: 20000 }, async t => {
   const key = randomBytes(32).toString('base64url')
-  const origins = await Promise.all([worker(t, key), worker(t, key)])
+  // Replicas configured with the old and new variable names must share views.
+  const origins = await Promise.all([worker(t, key), worker(t, key, true)])
   const requests: Record<string, unknown>[] = []
   let count = 0
   const proxy = await listen(async (req, res) => {

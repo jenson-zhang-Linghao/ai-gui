@@ -1,12 +1,36 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createMiddleware } from '@linghao-ai/mdui/server'
-import { createPageActions } from '@linghao-ai/mdui/react'
+import { acceptView, createPageActions, currentView } from '@linghao-ai/mdui/react'
 import { parseReferences, resolveReference } from '@linghao-ai/mdui/protocol'
 import { client } from './http'
 import { commerce } from '../examples/commerce/app'
 import { tasks } from '../examples/tasks/app'
 import { middleware } from '../examples/tasks/server'
+
+test('标签页迁移旧 view，新旧值并存时优先保留 MDUI 的进度', t => {
+  const legacy = 'ai-gui.view.v1'
+  const key = 'mdui.view.v1'
+  const items = new Map([[legacy, 'before']])
+  const sessionStorage = {
+    getItem: (name: string) => items.get(name) ?? null,
+    setItem: (name: string, value: string) => items.set(name, value),
+    removeItem: (name: string) => items.delete(name),
+  }
+  const tab = Object.assign(new EventTarget(), { sessionStorage })
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: tab })
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window') })
+  assert.equal(currentView(), 'before')
+  assert.deepEqual([...items], [[key, 'before']])
+  let updates = 0
+  tab.addEventListener(key, () => updates++)
+  acceptView('after', 'before')
+  assert.equal(updates, 1)
+  items.set(legacy, 'stale')
+  assert.equal(currentView(), 'after')
+  items.delete(key)
+  assert.equal(currentView(), undefined)
+})
 
 test('原生表单和 AI 共用版本，业务事件只传 HTML，实验台无页面对象', async () => {
   const request = client(createMiddleware(commerce))

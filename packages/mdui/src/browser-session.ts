@@ -3,9 +3,18 @@ import { encodeRequest, readAttachment, parseReferences, type PageRequest } from
 import type { LabSnapshot, PageView } from './presentation.js'
 
 // sessionStorage is scoped to this tab and its same-origin iframe. Other tabs can branch independently.
-const key = 'ai-gui.view.v1'
+const key = 'mdui.view.v1'
+const legacyKey = 'ai-gui.view.v1'
 export function currentView() {
-  return typeof window === 'undefined' ? undefined : window.sessionStorage.getItem(key) ?? undefined
+  if (typeof window === 'undefined') return
+  const storage = window.sessionStorage
+  const view = storage.getItem(key)
+  const legacy = storage.getItem(legacyKey)
+  if (legacy === null) return view ?? undefined
+  // Migrate once per tab. A later reset must never restore the previous session.
+  if (view === null) storage.setItem(key, legacy)
+  storage.removeItem(legacyKey)
+  return view ?? legacy
 }
 export function acceptView(value: string, expected: string | undefined) {
   if (typeof window === 'undefined' || !value || expected === value) return

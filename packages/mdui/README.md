@@ -2,38 +2,6 @@
 
 服务端用一份页面声明生成 HTML 表单和可操作的 Markdown。HTTP 客户端携带页面上下文，服务端按请求恢复状态并运行事件处理函数。
 
-## 从 0.7 升级到 0.8
-
-MDUI 0.8.1 依赖 `@linghao-ai/markdown-browser@0.4.0`，支持通过 [`headers` 和 `fetch`](https://github.com/jenson-zhang-Linghao/mdui/blob/main/packages/markdown-browser/README.md#自定义请求头和-fetch) 按实例传入业务凭证。独立运行解释器的应用也请升级到该版本。普通表单沿用原有的 JSON 提交方式。
-
-- 解释器新增本地表单草稿，可用 `fill`、`select`、`clear` 和 `reset` 编辑，再用 `submit` 一次提交。
-- [文件扩展](#文件上传与下载)在显式表单中支持 `file` 字段，沿用 MDL 与 MDSP v0.2 的 `click` 和 `submit`。下载时页面和版本保持不变。
-- 使用 React 入口的 `post` 时，若操作可能触发下载，先检查结果中的 `download`，再读取 `html` 或 `markdown`。
-
-## 从 0.6 升级到 0.7
-
-HTML 和 MDL 可以分别编写服务端模板，共用同一份业务数据和事件处理函数。原有的通用模板和 `*.ai.mdx` 文件仍可使用。
-
-- 在 `createHuman` 中按路径注册菜单、列表、编辑页、弹窗或组件树的 HTML 模板。
-- 用 `List` 提供具名行数据，在 `*.mdl.mdx` 中使用 `Text`、`Field`、`Action`、`Form` 和 `Rows` 编写页面。
-- 在 [订单示例](https://github.com/jenson-zhang-Linghao/mdui/tree/main/examples/commerce/pages) 中对照 `orders.html.tsx`、`orders.mdl.mdx` 和 `orders.page.ts`。更多用法见[模板指南](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/mdx.md)。
-
-MDL 和 MDSP 协议版本保持 v0.2，解释器继续使用 `@linghao-ai/markdown-browser@0.2.1`。
-
-## 从 0.5 升级到 0.6
-
-框架包更名为 `@linghao-ai/mdui`。安装新包后，将旧的 `@linghao-ai/ai-gui` 导入及其子路径统一替换为新包名，重新编译 MDX 模板。Vite 插件可使用 `mdui`，原有 `aiGui` 导出继续可用。`AI_GUI_VIEW_KEY` 和 HTTP 路径保持不变。
-
-页面协议 MDL 和服务端协议 MDSP 的 v0.2 草案增加了表单范围校验。使用 `@linghao-ai/markdown-browser` 的客户端可以继续调用 `submit(编号, fields)`。
-
-## 从 0.4 升级到 0.5
-
-- 将 HTML 和 MDX 渲染移到服务端。客户端可使用 `ServerView` 展示后端生成的 HTML。
-- AI 客户端使用 `@linghao-ai/markdown-browser` 解析当前页的数字引用。向 `/ai/action` 提交业务动作与固定参数，表单字段按业务名一次发送。旧的数字点击指令不能直接提交给该 HTTP 接口。
-- 多实例部署需为业务服务配置一致的 `AI_GUI_VIEW_KEY` 和应用版本。Agent 独立运行，无需此密钥。
-
-参阅 [MDL 页面标记](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/protocol/mdl.md) 和 [MDSP 服务端渲染](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/protocol/mdsp.md)。
-
 ## 安装与运行
 
 ```sh
@@ -77,7 +45,7 @@ console.log(result.status, session.snapshot.markdown)
 | `@linghao-ai/mdui/mdx` | `compileTemplate`、`escapeData` | 编译自定义模板需 @mdx-js/mdx 3.1 |
 | `@linghao-ai/mdui/vite` | `mdui` 挂载开发和预览中间件，编译 .mdl.mdx 和 .ai.mdx | Vite 7.3，编译模板需 MDX |
 
-需要 HTML 时安装 `react@^19.2 react-dom@^19.2 lucide-react@^1.91`，在入口引入 `import '@linghao-ai/mdui/style.css'`。在 Vite 配置中从 `@linghao-ai/mdui/vite` 导入 `mdui`，配置 `plugins: [mdui({ middleware: () => createMiddleware(app) })]`。中间件仅允许本机同源 HTTP 访问。业务服务按请求重建页面。多实例使用相同的初始化代码与 `AI_GUI_VIEW_KEY`（32 字节的 Base64 密钥），不配置时使用临时密钥。客户端携带的旧上下文可重复使用，真实写入仍需授权和幂等校验。可按需注入 `metrics` 统计用量。Agent 独立运行，通过 `GET /ai/page` 和 `POST /ai/action` 操作业务页面。
+需要 HTML 时安装 `react@^19.2 react-dom@^19.2 lucide-react@^1.91`，在入口引入 `import '@linghao-ai/mdui/style.css'`。在 Vite 配置中从 `@linghao-ai/mdui/vite` 导入 `mdui`，配置 `plugins: [mdui({ middleware: () => createMiddleware(app) })]`。中间件仅允许本机同源 HTTP 访问。业务服务按请求重建页面。多实例使用相同的初始化代码与 `MDUI_VIEW_KEY`（32 字节的 Base64 密钥），不配置时使用临时密钥。客户端携带的旧上下文可重复使用，真实写入仍需授权和幂等校验。可按需注入 `metrics` 统计用量。Agent 独立运行，通过 `GET /ai/page` 和 `POST /ai/action` 操作业务页面。
 
 `GET /ai/view` 返回带版本号的 HTML 文档，表单提交到 `POST /ai/ui-action`。后端完成校验和处理后返回新 HTML。AI 使用 `GET /ai/page` 和 `POST /ai/action` 读写 Markdown。AI 提交 `{ view, version, action: "user.save", params: { id: "101" }, fields: { role: "编辑员" } }`，原生表单自动携带隐藏的 view。外部写入需应用自己管理事务。
 
@@ -251,3 +219,41 @@ Action({ name: 'orders.template', label: '下载模板', onExecute: () => ({
 ```
 
 `files` 是本次提交的 `ReadonlyMap<string, File>`。每个字段最多选择一个文件。框架检查必填、大小、文件名、声明类型和表单范围，应用负责检查实际内容与业务权限。不要把文件写入页面状态或日志。返回 `download` 时不提交页面变化，适用于普通点击和带表单参数的只读导出。文件示例见 [examples/files/app.ts](https://github.com/jenson-zhang-Linghao/mdui/blob/main/examples/files/app.ts)。
+
+## 旧项目迁移
+
+- npm 版 0.8.1 及更早版本使用 `AI_GUI_VIEW_KEY`。当前源码优先读取 `MDUI_VIEW_KEY`，未设置时兼容旧变量。升级时沿用原密钥值。滚动升级期间可将两个变量设为相同的值。
+- 浏览器会自动将当前标签页的页面上下文迁移至 `mdui.view.v1`。
+- Vite 插件使用 `mdui()`。旧导出 `aiGui` 已标记为弃用，现有配置仍可运行。
+
+### 从 0.7 升级到 0.8
+
+MDUI 0.8.1 依赖 `@linghao-ai/markdown-browser@0.4.0`，支持通过 [`headers` 和 `fetch`](https://github.com/jenson-zhang-Linghao/mdui/blob/main/packages/markdown-browser/README.md#自定义请求头和-fetch) 按实例传入业务凭证。独立运行解释器的应用也请升级到该版本。普通表单沿用原有的 JSON 提交方式。
+
+- 解释器新增本地表单草稿，可用 `fill`、`select`、`clear` 和 `reset` 编辑，再用 `submit` 一次提交。
+- [文件扩展](#文件上传与下载)在显式表单中支持 `file` 字段，沿用 MDL 与 MDSP v0.2 的 `click` 和 `submit`。下载时页面和版本保持不变。
+- 使用 React 入口的 `post` 时，若操作可能触发下载，先检查结果中的 `download`，再读取 `html` 或 `markdown`。
+
+### 从 0.6 升级到 0.7
+
+HTML 和 MDL 可以分别编写服务端模板，共用同一份业务数据和事件处理函数。原有的通用模板和 `*.ai.mdx` 文件仍可使用。
+
+- 在 `createHuman` 中按路径注册菜单、列表、编辑页、弹窗或组件树的 HTML 模板。
+- 用 `List` 提供具名行数据，在 `*.mdl.mdx` 中使用 `Text`、`Field`、`Action`、`Form` 和 `Rows` 编写页面。
+- 在 [订单示例](https://github.com/jenson-zhang-Linghao/mdui/tree/main/examples/commerce/pages) 中对照 `orders.html.tsx`、`orders.mdl.mdx` 和 `orders.page.ts`。更多用法见[模板指南](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/mdx.md)。
+
+MDL 和 MDSP 协议版本保持 v0.2，解释器继续使用 `@linghao-ai/markdown-browser@0.2.1`。
+
+### 从 0.5 升级到 0.6
+
+框架包更名为 `@linghao-ai/mdui`。安装新包后，将旧的 `@linghao-ai/ai-gui` 导入及其子路径统一替换为新包名，重新编译 MDX 模板。HTTP 路径保持不变。
+
+页面协议 MDL 和服务端协议 MDSP 的 v0.2 草案增加了表单范围校验。使用 `@linghao-ai/markdown-browser` 的客户端可以继续调用 `submit(编号, fields)`。
+
+### 从 0.4 升级到 0.5
+
+- 将 HTML 和 MDX 渲染移到服务端。客户端可使用 `ServerView` 展示后端生成的 HTML。
+- AI 客户端使用 `@linghao-ai/markdown-browser` 解析当前页的数字引用。向 `/ai/action` 提交业务动作与固定参数，表单字段按业务名一次发送。旧的数字点击指令不能直接提交给该 HTTP 接口。
+- 多实例部署需为业务服务配置一致的页面上下文密钥和应用版本。Agent 独立运行，无需此密钥。
+
+参阅 [MDL 页面标记](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/protocol/mdl.md) 和 [MDSP 服务端渲染](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/protocol/mdsp.md)。
