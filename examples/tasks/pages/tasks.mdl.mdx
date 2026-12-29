@@ -1,0 +1,29 @@
+export function Tasks({ page, components }) {
+  const { Text, Form, Field, Action, Rows, Pagination } = components
+  const [title, add] = page.toolbar
+  return <>
+    {'## 添加任务\n'}
+    <Form name={add.form}>
+      <Field control={title}/>{'\n'}
+      <Action control={add}/>
+    </Form>{'\n\n'}
+    {'## '}<Text value={page.title}/>{' ('}{page.total}{')\n'}
+    {'任务  编号  计划日期  操作\n'}
+    {page.rows.length ? <Rows entries={page.rows.map(task => {
+      const complete = <Action control={task.actions[0]}/>
+      return {
+        text: <><Text value={task.title}/> #{task.id} <Text value={task.date || '—'}/> {complete}</>,
+        short: <>#{task.id} {complete}</>,
+      }
+    })}/> : '所有任务均已完成。'}
+    {'\n\n'}<Pagination/>
+  </>
+}
+
+# {props.title}
+
+<Location />
+
+<Tasks {...props}/>
+
+<Navigation />

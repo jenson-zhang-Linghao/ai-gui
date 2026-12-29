@@ -1,0 +1,33 @@
+export function Stats({ page, components }) {
+  const { Text, Field, Action, Rows, Pagination } = components
+  const [group, status] = page.toolbar
+  const byCustomer = group.value === '按客户'
+  return <>
+    {'## 筛选与操作\n'}
+    <Field control={group}/>{'\n'}
+    <Field control={status}/>{'\n\n'}
+    <Text value={page.summary.map(s => s.label + ' ' + s.value).join(' · ')}/>
+    {'\n有效订单含待付款，不含已取消。已收款计待发货、已发货、已完成\n\n'}
+    {'## '}<Text value={page.title}/>{' ('}{page.total}{')\n'}
+    {byCustomer ? 'ID 姓名' : '状态'}{'  笔数  应付金额  已收款  操作\n'}
+    {page.rows.length ? <Rows entries={page.rows.map(row => {
+      const identity = <>{byCustomer ? row.id + ' ' : ''}<Text value={row.name}/></>
+      const actions = row.actions.map(action => <Action control={action}/>).join(' ')
+      return {
+        text: <>{identity} {row.count} <Text value={row.amount}/> <Text value={row.paid}/> {actions}</>,
+        short: <>{identity} {actions}</>,
+      }
+    })}/> : '无匹配记录'}
+    {'\n\n'}<Pagination/>
+  </>
+}
+
+# {props.title}
+
+<Location />
+
+<Stats {...props}/>
+
+<Navigation />
+
+<BatchHint />

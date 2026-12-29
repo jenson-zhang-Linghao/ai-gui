@@ -3,7 +3,6 @@
 .task-error {display:flex;align-items:center;gap:8px;color:#b52435;margin-bottom:10px}
 .tasks .terminal header {white-space:nowrap}
 .tasks .feature-menu {grid-auto-rows:110px}
-.tasks .ai header .icon {margin-left:auto}
 .tasks td:first-child {overflow-wrap:anywhere}
 .tasks [data-path="/done"] table {margin-top:var(--pad)}
 .tasks .gui-row:has(.gui-field) {align-items:flex-end}

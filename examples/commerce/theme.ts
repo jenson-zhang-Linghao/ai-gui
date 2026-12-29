@@ -1,16 +1,17 @@
-import { UserRound, Package, ShoppingBag, Ticket, Truck,
-  ClipboardList, Mouse, Keyboard, Headphones, Speaker, Zap, Camera, HardDrive, Cable, Battery, Monitor } from 'lucide-react'
+import { Package } from 'lucide-react'
 import { createHuman } from '@linghao-ai/mdui/ssr'
-import { pageIcons } from './icons'
-
-const productIcons = [Mouse, Keyboard, Monitor, Headphones, Speaker, Zap, Camera, HardDrive, Cable, Battery]
+import MenuHtml from './pages/menu.html'
+import UsersHtml, { UserEditor } from './pages/users.html'
+import CustomersHtml, { CustomerEditor } from './pages/customers.html'
+import StatsHtml from './pages/stats.html'
+import OrderEditor from './pages/orders-new.html'
+import OrdersHtml from './pages/orders.html'
+import { productIcons } from './icons'
 
 export const Human = createHuman({
-  icons: pageIcons,
-  summaryNote: page => page.path === '/orders' ? ' · 有效订单含待付款，不含已取消' : '',
-  linkTitle: label => '查看用户 ' + label,
-  dialogIcon: page => page.title === '选择客户' ? UserRound : page.title === '选择商品' ? Package :
-    page.title === '选择优惠券' ? Ticket : page.title === '选择配送' ? Truck :
-    page.kind === 'confirm' ? ClipboardList : ShoppingBag,
+  menus: { '/': MenuHtml },
+  lists: { '/orders': OrdersHtml, '/users': UsersHtml, '/customers': CustomersHtml, '/stats': StatsHtml },
+  editors: { '/users': UserEditor, '/customers': CustomerEditor },
+  modals: { '/orders': OrderEditor, '/orders/new': OrderEditor },
   itemIcon: (page, row) => page.title === '选择商品' ? productIcons[Number(row.aliases?.[0]?.slice(1)) - 1] ?? Package : undefined,
 })

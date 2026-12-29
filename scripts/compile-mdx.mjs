@@ -8,7 +8,7 @@ async function compileDirectory(pages, target) {
     throw error
   })
   for (const name of files) {
-    if (!name.endsWith('.ai.mdx')) continue
+    if (!/\.(ai|mdl)\.mdx$/.test(name)) continue
     await mkdir(target, { recursive: true })
     const path = join(pages, name)
     const value = await readFile(path, 'utf8')

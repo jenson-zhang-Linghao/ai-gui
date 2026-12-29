@@ -1,0 +1,23 @@
+export function Done({ page, components }) {
+  const { Text, Action, Rows, Pagination } = components
+  return <>
+    {'## '}<Text value={page.title}/>{' ('}{page.total}{')\n'}
+    {'任务  编号  计划日期  操作\n'}
+    {page.rows.length ? <Rows entries={page.rows.map(task => {
+      const restore = <Action control={task.actions[0]}/>
+      return {
+        text: <><Text value={task.title}/> #{task.id} <Text value={task.date || '—'}/> {restore}</>,
+        short: <>#{task.id} {restore}</>,
+      }
+    })}/> : '还没有已完成的任务'}
+    {'\n\n'}<Pagination/>
+  </>
+}
+
+# {props.title}
+
+<Location />
+
+<Done {...props}/>
+
+<Navigation />

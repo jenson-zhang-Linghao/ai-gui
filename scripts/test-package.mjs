@@ -73,7 +73,7 @@ try {
     import { createHuman } from '@linghao-ai/mdui/react'
     import { AgentView } from '@linghao-ai/mdui/devtools'
     import '@linghao-ai/mdui/style.css'
-    import template from './menu.ai.mdx'
+    import template from './menu.mdl.mdx'
     const field = defineComponent({
       name: 'Code', actions: ['fill'], validate: value => value.length > 0,
       renderAI: props => props.label, renderHuman: props => props.value,
@@ -82,7 +82,7 @@ try {
     const Human = createHuman({ components: routes.components, fields: { date: props => props.value } })
     export { Human, AgentView }
   `)
-  write('menu.ai.mdx', readFileSync('examples/commerce/pages/menu.ai.mdx', 'utf8'))
+  write('menu.mdl.mdx', readFileSync('examples/commerce/pages/menu.mdl.mdx', 'utf8'))
   write('check.ts', `
     import { mdui } from '@linghao-ai/mdui/vite'
     import { createHtmlRenderer } from '@linghao-ai/mdui/ssr'
@@ -112,7 +112,7 @@ try {
     import { compileTemplate } from '@linghao-ai/mdui/mdx'
     import { readFile, writeFile } from 'node:fs/promises'
     import { defineRoutes } from '@linghao-ai/mdui'
-    await writeFile('menu.mjs', await compileTemplate(await readFile('menu.ai.mdx', 'utf8')))
+    await writeFile('menu.mjs', await compileTemplate(await readFile('menu.mdl.mdx', 'utf8')))
     const { default: template } = await import('./menu.mjs')
     const m = defineRoutes({ '/': { title: '首页', template }, '/lamp': { title: '台灯' } })
     assert.match(m.markdown(m.menuPage(), 1), /台灯/)

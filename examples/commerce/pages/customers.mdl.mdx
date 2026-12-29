@@ -1,0 +1,44 @@
+export function Customers({ page, components }) {
+  const { Text, Field, Action, Rows, Pagination } = components
+  const [query, level, create] = page.toolbar
+  return <>
+    {'## 筛选与操作\n'}
+    <Field control={query}/>{'\n'}
+    <Field control={level}/>{'\n'}
+    <Action control={create}/>{'\n\n'}
+    {'## '}<Text value={page.title}/>{' ('}{page.total}{')\n'}
+    {'ID 姓名  等级 / 城市  有效订单(含待付款、排除已取消) 应付总额  操作\n'}
+    {page.rows.length ? <Rows entries={page.rows.map(row => {
+      const actions = row.actions.map(action => <Action control={action}/>).join(' ')
+      return {
+        text: <>{row.id} <Text value={row.name}/> <Text value={row.level}/> <Text value={row.city || '未填写'}/> {row.count} 笔 <Text value={row.due}/> {actions}</>,
+        short: <>{row.id} <Text value={row.name}/> {actions}</>,
+      }
+    })}/> : '无匹配记录'}
+    {'\n\n'}<Pagination/>
+  </>
+}
+
+export function Editor({ page, components }) {
+  const { Text, Form, Field, Action } = components
+  const [name, city, level] = page.fields
+  return <>
+    <Text value={page.description}/>{'\n\n'}
+    <Form name={page.submit.form}>
+      <Field control={name}/>{'\n'}
+      <Field control={city}/>{'\n'}
+      <Field control={level}/>{'\n'}
+      <Action control={page.submit}/>{'  '}<Action control={page.cancel}/>
+    </Form>
+  </>
+}
+
+# {props.title}
+
+<Location />
+
+{props.page.kind === 'list' ? <Customers {...props}/> : <Editor {...props}/>}
+
+<Navigation />
+
+<BatchHint />

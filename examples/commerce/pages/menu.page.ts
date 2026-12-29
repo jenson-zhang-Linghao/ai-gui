@@ -1,14 +1,14 @@
 import { defineRoutes } from '@linghao-ai/mdui'
-import Menu from '../generated/menu.ai.mdx.js'
-import Orders from '../generated/orders.ai.mdx.js'
-import NewOrder from '../generated/orders-new.ai.mdx.js'
-import Customers from '../generated/customers.ai.mdx.js'
-import Stats from '../generated/stats.ai.mdx.js'
-import Users from '../generated/users.ai.mdx.js'
+import Menu from '../generated/menu.mdl.mdx.js'
+import Orders from '../generated/orders.mdl.mdx.js'
+import NewOrder from '../generated/orders-new.mdl.mdx.js'
+import Customers from '../generated/customers.mdl.mdx.js'
+import Stats from '../generated/stats.mdl.mdx.js'
+import Users from '../generated/users.mdl.mdx.js'
 
 export const manifest = defineRoutes({
   '/': { title: '功能菜单', template: Menu },
-  '/orders': { title: '订单查询', template: Orders, aliases: ['订单管理'],
+  '/orders': { title: '订单查询', template: props => props.page.kind === 'list' ? Orders(props) : NewOrder(props), aliases: ['订单管理'],
     description: '查订单，编辑、取消、模拟付款、发货和完成。可接「新增订单」' },
   '/orders/new': { title: '新增订单', template: NewOrder,
     description: '选择客户、商品、配送和优惠券，核对后创建' },

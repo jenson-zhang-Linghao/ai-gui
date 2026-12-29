@@ -5,18 +5,15 @@ import { parseReferences } from '@linghao-ai/mdui/protocol'
 import { useLab, agentPost } from '../shared/lab'
 import { AgentPrompt, AgentUsage } from '../shared/agent-ui'
 import { pageIcons } from './icons'
-import menuSource from './pages/menu.page.ts?raw'
-import userSource from './pages/users.page.ts?raw'
-import orderSource from './pages/orders.page.ts?raw'
-import customerSource from './pages/customers.page.ts?raw'
-import statsSource from './pages/stats.page.ts?raw'
+import { SourceDialog } from '../shared/source-dialog'
 import { AgentView, Console, Expand, Metrics } from '@linghao-ai/mdui/devtools'
 import { FrameView, ServerView, post, type LabSnapshot } from '@linghao-ai/mdui/react'
 import './style.css'
 import type { PageRequest } from '@linghao-ai/mdui'
 
 
-const templates = import.meta.glob<string>('./pages/*.ai.mdx', { query: '?raw', eager: true, import: 'default' })
+const files = import.meta.glob<string>(['./pages/*.html.tsx', './pages/*.mdl.mdx', './pages/*.page.ts'],
+  { query: '?raw', eager: true, import: 'default' })
 
 const menuTask = '目前有多少笔待付款订单？请列出各笔单号、客户和金额，并核对合计。'
 const examples = [
@@ -44,24 +41,20 @@ function defaultTask(path: string) {
 }
 
 function Modal({ kind, snapshot, close, reset }: { kind: string; snapshot: LabSnapshot; close: () => void; reset: () => void }) {
-  const path = snapshot.path.split('/')[1] || 'menu'
-  const template = (snapshot.path.slice(1).replaceAll('/', '-') || 'menu') + '.ai.mdx'
-  const source = path === 'menu' ? menuSource : path === 'orders' ? orderSource : path === 'customers' ? customerSource : path === 'stats' ? statsSource : userSource
   const agent = snapshot.agent
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
-  return <dialog className={kind === 'source' || kind === 'template' ? 'source-view' : undefined} ref={dialog} onCancel={close} onClick={e => { if (e.target === dialog.current) close() }}>
+  if (kind === 'html' || kind === 'mdl') {
+    const orderEditor = snapshot.path === '/orders' && snapshot.kind !== 'list'
+    const page = orderEditor ? 'orders-new' : snapshot.path.slice(1).replaceAll('/', '-') || 'menu'
+    const backend = page === 'orders-new' ? 'orders' : page
+    return <SourceDialog title={snapshot.pageTitle} page={page} backend={'./pages/' + backend + '.page.ts'}
+      files={files} initial={kind} close={close}/>
+  }
+  return <dialog ref={dialog} onCancel={close} onClick={e => { if (e.target === dialog.current) close() }}>
     <article>
       <button className="icon close" onClick={close} aria-label="关闭"><X/></button>
-      {kind === 'template' ? <>
-        <h2>AI 模板 <code>{template}</code></h2>
-        <p>服务端使用这份模板生成 Markdown。模型读取渲染后的 Markdown。</p>
-        <pre tabIndex={0}><code>{templates['./pages/' + template]}</code></pre>
-      </> : kind === 'source' ? <>
-        <h2>页面逻辑 <code>{path}.page.ts</code></h2>
-        <p>这份 TypeScript 同时控制人类页面和 Markdown。源码仅供查看，不会发给模型。</p>
-        <pre tabIndex={0}><code>{source}</code></pre>
-      </> : kind === 'usage' ? <>
+      {kind === 'usage' ? <>
         <AgentUsage agent={agent}/>
       </> : kind === 'help' ? <>
         <h2>使用指南</h2>
@@ -281,7 +274,7 @@ function App() {
                 <option value="single">单页面模式</option>
               </select><ChevronDown size={13}/>
             </div>
-            <button className="source-link" onClick={() => setModal('source')}><CodeXml size={15}/>页面逻辑</button>{expand('人类视图')}</header>
+            <button className="source-link" onClick={() => setModal('html')}><CodeXml size={15}/>HTML 源码</button>{expand('人类视图')}</header>
           {layout === 'iframe' && page.kind !== 'menu'
             ? <iframe className="business-iframe" title={page.pageTitle} src="/frame-view"/>
             : <ServerView send={send} hover={hover} onHover={onHover}/>}
@@ -290,7 +283,7 @@ function App() {
           <AgentView snapshot={snapshot} send={send} hover={hover}
             onHover={onHover} expand={expand('AI 视图')} notify={notify}>
             <span>服务端渲染</span>
-            <button className="source-link" onClick={() => setModal('template')}>MDX 模板</button>
+            <button className="source-link" onClick={() => setModal('mdl')}>MDL 源码</button>
           </AgentView>
         </section>
         <section className="panel terminal" hidden={!!expanded && expanded !== '控制台'}>

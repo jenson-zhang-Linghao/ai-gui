@@ -57,7 +57,7 @@ console.log(result.status, session.snapshot.markdown)
 | `@linghao-ai/mdui/devtools` | `AgentView`、`Console`、`Metrics` | 同 React 入口 |
 | `@linghao-ai/mdui/style.css` | 可选的全局页面和组件样式 | 支持 CSS 的打包工具 |
 | `@linghao-ai/mdui/mdx` | `compileTemplate`、`escapeData` | 编译自定义模板需 @mdx-js/mdx 3.1 |
-| `@linghao-ai/mdui/vite` | `mdui` 挂载开发和预览中间件，编译 .ai.mdx | Vite 7.3，编译模板需 MDX |
+| `@linghao-ai/mdui/vite` | `mdui` 挂载开发和预览中间件，编译 .mdl.mdx 和 .ai.mdx | Vite 7.3，编译模板需 MDX |
 
 需要 HTML 时安装 `react@^19.2 react-dom@^19.2 lucide-react@^1.91`，在入口引入 `import '@linghao-ai/mdui/style.css'`。在 Vite 配置中从 `@linghao-ai/mdui/vite` 导入 `mdui`，配置 `plugins: [mdui({ middleware: () => createMiddleware(app) })]`。中间件仅允许本机同源 HTTP 访问。业务服务按请求重建页面。多实例使用相同的初始化代码与 `AI_GUI_VIEW_KEY`（32 字节的 Base64 密钥），不配置时使用临时密钥。客户端携带的旧上下文可重复使用，真实写入仍需授权和幂等校验。可按需注入 `metrics` 统计用量。Agent 独立运行，通过 `GET /ai/page` 和 `POST /ai/action` 操作业务页面。
 
@@ -65,7 +65,7 @@ console.log(result.status, session.snapshot.markdown)
 
 自定义主题时从 `@linghao-ai/mdui/ssr` 导入 `createHuman` 和 `createHtmlRenderer`，传入 `createMiddleware(app, { html: createHtmlRenderer(createHuman(theme)) })`。纯 Node 会话可省略 HTML 渲染器。调试工具使用 `useGuiSession(onError)`，快照包含 Markdown、操作信息和日志。人类视图通过 `<ServerView send={send}/>` 独立读取 HTML。旧的客户端 MDX 模式和渲染回传接口已移除。
 
-默认模板已编译。Vite 中可直接导入可信的 `*.ai.mdx`，在 tsconfig 的 `types` 列表中加入 `@linghao-ai/mdui/mdx/types`。Node 直接运行的路由和 Vite 配置需预先用 `compileTemplate(source, path)` 生成 ESM 文件，生成代码会引用 `@linghao-ai/mdui/mdx/jsx-runtime`。
+默认模板已编译。Vite 中可直接导入可信的 `*.mdl.mdx` 或 `*.ai.mdx`，在 tsconfig 的 `types` 列表中加入 `@linghao-ai/mdui/mdx/types`。Node 直接运行的路由和 Vite 配置需预先用 `compileTemplate(source, path)` 生成 ESM 文件，生成代码会引用 `@linghao-ai/mdui/mdx/jsx-runtime`。
 
 ## 动作身份
 

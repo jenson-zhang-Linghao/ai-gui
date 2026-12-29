@@ -83,17 +83,20 @@ export type Destination = { path: string; replace?: boolean; params?: Record<str
 export type Change<S> = { state: S; message: string; navigate?: Destination; back?: boolean }
 type Result<S> = Change<S> | Promise<Change<S>>
 type Effect<S> = (value: string) => Result<S>
-type TableProps<S, T> = {
+type ListProps<S, T> = {
   title: string
   toolbar: Control[]
   summary?: TableView['summary']
   batchHint?: string
   data: readonly T[]
-  columns: { label: string; heading?: string; cell: (row: T) => Cell }[]
-  actions: (row: T) => Control[]
   page: number
   pageSize: number
   onPage: (page: number) => Result<S>
+}
+
+type TableProps<S, T> = ListProps<S, T> & {
+  columns: { label: string; heading?: string; cell: (row: T) => Cell }[]
+  actions: (row: T) => Control[]
 }
 
 export function createComponents<S>(definitions: Components = []) {
@@ -151,24 +154,51 @@ export function createComponents<S>(definitions: Components = []) {
     return node
   }
   function Dialog(props: DialogView & { batchHint?: string }) { return props }
-  function Table<T extends { id: number }>(props: TableProps<S, T>): TableView & { batchHint?: string } {
+  function paginate<T, R extends TableView['rows'][number]>(props: ListProps<S, T> & {
+    columns: TableView['columns']; row: (item: T) => R
+  }) {
     const { data, pageSize, page, onPage } = props
     if (!Number.isInteger(pageSize) || pageSize <= 0) throw Error('每页条数必须为正整数')
     const pages = Math.max(1, Math.ceil(data.length / pageSize))
     const current = Math.max(1, Math.min(page, pages))
     const offset = (current - 1) * pageSize
     return {
-      kind: 'list', title: props.title, toolbar: props.toolbar,
+      kind: 'list' as const, title: props.title, toolbar: props.toolbar,
       summary: props.summary, batchHint: props.batchHint, total: data.length, current, pages,
-      columns: props.columns.map(({ label, heading }) => ({ label, heading })),
-      rows: data.slice(offset, offset + pageSize).map(row => ({
-        id: row.id, cells: props.columns.map(col => col.cell(row)), actions: props.actions(row),
-      })),
+      columns: props.columns, rows: data.slice(offset, offset + pageSize).map(props.row),
       prev: current > 1 ? Button('上一页', () => onPage(current - 1)) : undefined,
       next: current < pages ? Button('下一页', () => onPage(current + 1)) : undefined,
     }
   }
-  return { components: { Page: PageNode, Form, Section, Row, Text, Badge, Field, Action, Custom, Input, Quantity, Select, Button, Dialog, Table }, controls, handlers }
+  // Named rows are shared by the templates. Derive cells only for the default
+  // renderer, control identity registry and batch receipts.
+  function List<T, K extends string, R extends Record<K, string | number | Control> & { id: number; actions: Control[] }>(props: ListProps<S, T> & {
+    fields: Record<K, string>
+    profile?: NoInfer<K>
+    row: (item: T) => R
+  }) {
+    const keys = Object.keys(props.fields) as K[]
+    return paginate({
+      ...props, columns: keys.map(key => ({ label: props.fields[key] })),
+      row(item) {
+        const row = props.row(item)
+        const cells = keys.map((key): Cell => {
+          const value: string | number | Control = row[key]
+          if (key === props.profile) return { kind: 'profile', id: row.id, name: String(value) }
+          if (typeof value === 'object') return { kind: 'stack', text: value.label, detail: '', link: value }
+          return (key === 'id' ? '#' : '') + value
+        })
+        return { ...row, cells }
+      },
+    })
+  }
+  function Table<T extends { id: number }>(props: TableProps<S, T>): TableView & { batchHint?: string } {
+    return paginate({
+      ...props, columns: props.columns.map(({ label, heading }) => ({ label, heading })),
+      row: item => ({ id: item.id, cells: props.columns.map(col => col.cell(item)), actions: props.actions(item) }),
+    })
+  }
+  return { components: { Page: PageNode, List, Form, Section, Row, Text, Badge, Field, Action, Custom, Input, Quantity, Select, Button, Dialog, Table }, controls, handlers }
 }
 
 export function visibleControls(view: View) {

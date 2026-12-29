@@ -184,7 +184,7 @@ const Priority = defineComponent({
 
 1. 在 `examples/<应用>/` 放置路由、应用、浏览器入口和服务端入口。参考[待办入口](../examples/tasks/main.tsx)及[中间件](../examples/tasks/server.ts)。
 2. 服务端调用 `createMiddleware(app)`，可用 `createMiddleware(app, { html: createHtmlRenderer(createHuman(theme)) })` 定制主题。普通浏览器访问 `/ai/view` 即可。需要调试面板时，调用 `useGuiSession(onError)` 获取 `snapshot`、连接状态及 `dispatch`，使用 `<ServerView send={send}/>` 独立订阅人类视图的 HTML。AI 视图通过 `/ai/action` 接收 Markdown，调试快照不包含业务 HTML。转发 `send(command, source, version)` 时保留实际显示的版本。
-3. 可选模板放在应用的 `pages/*.ai.mdx`，编译后从 `examples/<应用>/generated/` 引入。省略模板时使用框架默认模板。约定见 [MDX 开发规范](mdx.md)。
+3. 在应用的 `pages/*.html.tsx` 中编写 React 服务端模板，通过 `createHuman` 注册。MDL 模板放在 `pages/*.mdl.mdx`（兼容 `*.ai.mdx`），编译后从 `examples/<应用>/generated/` 引入。省略模板时使用框架默认模板。约定见 [MDX 开发规范](mdx.md)。
 4. 在[浏览器入口](../examples/main.tsx)和 [Vite 配置](../vite.config.ts)分别选择同一个应用的前后端入口。为新应用指定单独的构建目录。业务模块无需注册到框架源码中。
 5. 需要模型时单独启动 [Agent 服务](../examples/agent-server.ts)，在网页使用 [useLab](../examples/shared/lab.ts) 接入。普通业务服务只需要 `createMiddleware(app)`。
 

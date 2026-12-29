@@ -92,7 +92,9 @@
 
 ## 修改页面逻辑
 
-点击人类视图右上角的「页面逻辑」查看 [users.page.ts](../examples/commerce/pages/users.page.ts) 或 [orders.page.ts](../examples/commerce/pages/orders.page.ts) 的源码。要修改行为，直接编辑该文件并保存。在开发模式下 Vite 会重新加载服务，演示数据会重置。
+打开[订单查询](http://127.0.0.1:5173/orders?view=single)，点击「HTML 源码」或「MDL 源码」。在弹窗中切换 [HTML 页面](../examples/commerce/pages/orders.html.tsx)、[MDL 页面](../examples/commerce/pages/orders.mdl.mdx) 和[共享后端](../examples/commerce/pages/orders.page.ts)。两份模板各自编写筛选、订单行和分页，共用后端的数据和事件。查看服务端实际返回的文档时，切换到「原始 MD」。
+
+商城和任务中心的所有页面都支持这三个源码页签。订单详情和编辑复用新增订单模板，任务相关页面共用 [app.ts](../examples/tasks/app.ts)。修改行为可编辑对应的 TypeScript 文件，例如 [users.page.ts](../examples/commerce/pages/users.page.ts)。开发模式下 Vite 重新加载服务后，临时密钥签发的旧上下文会失效。
 
 - `definePage` 绑定页面路径、标题、初始状态以及打开、返回和渲染函数。
 - `render` 根据当前状态创建 `Input`、`Select`、`Button`、`Table` 和 `Dialog`。例如将 `pageSize` 改成 4，两种视图都会显示每页 4 条，下一页按钮的编号也会自动调整。

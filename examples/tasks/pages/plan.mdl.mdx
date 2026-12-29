@@ -1,0 +1,20 @@
+# {props.title}
+
+<Location />
+
+## 安排进度
+
+已安排 {props.page.scheduled}  待安排 {props.page.unscheduled}
+
+完成任务后，计划日期会保留在已完成列表中。
+
+## 待办事项
+
+{props.page.children.length ? props.page.children.map(task => {
+  const [date, complete] = task.children
+  return <>#{task.rowId}  <Text value={task.title}/>  <Field control={date}/>  <Action control={complete}/></>
+}).join('\n') : '所有任务均已完成。'}
+
+<Navigation />
+
+<BatchHint />

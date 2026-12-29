@@ -26,3 +26,9 @@
 @media(max-width:430px),(min-width:1121px) and (max-width:1270px) { [data-path="/stats"] td, [data-path="/stats"] th {font-size:11px}}
 @media(max-width:430px),(min-width:1121px) and (max-width:1270px) { [data-path="/stats"] th:first-child {width:22%}}
 [data-path="/stats"] td {height:clamp(43px, calc((var(--height) - 282px - 2 * var(--pad) - 34px) / 6), 64px)}
+
+.orders-list .profile .avatar {background:#eef3ff;color:#4368ba;border-radius:9px}
+.orders-list .row-actions button + button {color:var(--blue)}
+.orders-list .stack small {font-variant-numeric:tabular-nums}
+.orders-list {container-type:inline-size}
+@container (max-width:455px) { .orders-list .profile .avatar {display:none} }

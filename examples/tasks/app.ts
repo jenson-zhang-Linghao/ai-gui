@@ -1,5 +1,7 @@
-import { defineApp, definePage } from '@linghao-ai/mdui'
+import { defineApp, definePage, type Control } from '@linghao-ai/mdui'
 import { manifest } from './routes'
+
+export type TaskRow = { id: number; title: string; date: string; actions: Control[] }
 
 function initialState() {
   return {
@@ -20,9 +22,9 @@ function list(path: '/tasks' | '/done') {
     path, title, initialState,
     onOpen: state => ({ state: { ...state, page: 1 }, message: '打开' + title }),
     onBack: state => ({ state, message: '返回' }),
-    render(state, { Table, Button, Input }) {
+    render(state, { List, Button, Input }) {
       const change = (values: Partial<State>, message: string) => ({ state: { ...state, ...values }, message })
-      return Table({
+      return List({
         title, page: state.page, pageSize: 6, onPage: page => change({ page }, '已翻页'),
         toolbar: done ? [] : [
           Input('任务内容', state.draft, draft => change({ draft }, '已更新草稿'), { name: 'title', required: true }),
@@ -34,55 +36,55 @@ function list(path: '/tasks' | '/done') {
           }, { id: 'task.add', batchBoundary: true, disabled: !state.draft.trim() && '请填写任务内容' }),
         ],
         data: state.items.filter(item => item.done === done),
-        columns: [
-          { label: '任务', cell: item => item.title },
-          { label: '编号', cell: item => '#' + item.id },
-          { label: '计划日期', cell: item => state.dates[item.id] || '—' },
-        ],
-        actions: item => [Button(done ? '恢复' : '完成', () => change({
-          items: state.items.map(entry => entry.id === item.id ? { ...entry, done: !done } : entry),
-        }, (done ? '已恢复' : '已完成') + '任务 #' + item.id))],
+        fields: { title: '任务', id: '编号', date: '计划日期' },
+        row(item): TaskRow {
+          const actions = [Button(done ? '恢复' : '完成', () => change({
+            items: state.items.map(entry => entry.id === item.id ? { ...entry, done: !done } : entry),
+          }, (done ? '已恢复' : '已完成') + '任务 #' + item.id))]
+          return { id: item.id, title: item.title, date: state.dates[item.id] ?? '', actions }
+        },
       })
     },
   }).describe
+}
+
+export type PlanData = {
+  scheduled: number
+  unscheduled: number
+  children: { rowId: number; title: string; children: [Control, Control] }[]
 }
 
 const plan = definePage<State>({
   path: '/plan', title: manifest.routes['/plan'], initialState,
   onOpen: state => ({ state, message: '打开任务安排' }),
   onBack: state => ({ state, message: '返回' }),
-  render(state, { Page, Section, Row, Text, Badge, Field, Action }) {
+  render(state, { Page, Row, Field, Action }) {
     const pending = state.items.filter(item => !item.done)
     const scheduled = pending.filter(item => state.dates[item.id]).length
-    return Page({
-      title: manifest.routes['/plan'],
-      children: [
-        Section({ title: '安排进度', children: [
-          Row({ children: [Badge('已安排 ' + scheduled, 'green'), Badge('待安排 ' + (pending.length - scheduled), 'orange')] }),
-          Text('完成任务后，计划日期会保留在已完成列表中。'),
-        ] }),
-        Section({ title: '待办事项', children: pending.length ? pending.map(item => Row({
-          rowId: item.id, title: item.title,
-          children: [
-            Field({
-              name: 'plannedDate', type: 'date', label: '计划日期', value: state.dates[item.id] ?? '',
-              onChange: date => ({
-                state: { ...state, dates: { ...state.dates, [item.id]: date } },
-                message: (date ? '已安排' : '已清除日期') + ' #' + item.id,
-              }),
-            }),
-            Action({
-              name: 'complete', label: '完成',
-              onExecute: () => ({
-                state: { ...state, items: state.items.map(entry => entry.id === item.id ? { ...entry, done: true } : entry) },
-                message: '已完成任务 #' + item.id,
-              }),
-            }),
-          ],
-        })) : [Text('所有任务均已完成。')] }),
-      ],
-      batchHint: pending.length ? '按 plannedDate.任务ID 提交日期，格式为 YYYY-MM-DD。' : undefined,
+    const rows = pending.map(({ id, title }) => {
+      const date = Field({
+        name: 'plannedDate', type: 'date', label: '计划日期', value: state.dates[id] ?? '',
+        onChange: value => ({
+          state: { ...state, dates: { ...state.dates, [id]: value } },
+          message: (value ? '已安排' : '已清除日期') + ' #' + id,
+        }),
+      })
+      const complete = Action({
+        name: 'complete', label: '完成',
+        onExecute: () => ({
+          state: { ...state, items: state.items.map(entry => entry.id === id ? { ...entry, done: true } : entry) },
+          message: '已完成任务 #' + id,
+        }),
+      })
+      return Row({ rowId: id, title, children: [date, complete] })
     })
+    return {
+      ...Page({
+        title: manifest.routes['/plan'], children: rows,
+        batchHint: pending.length ? '按 plannedDate.任务ID 提交日期，格式为 YYYY-MM-DD。' : undefined,
+      }),
+      scheduled, unscheduled: pending.length - scheduled,
+    }
   },
 })
 

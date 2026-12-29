@@ -7,7 +7,11 @@ import { ServerView, post } from '@linghao-ai/mdui/react'
 import { parseReferences } from '@linghao-ai/mdui/protocol'
 import { useLab, agentPost } from '../shared/lab'
 import { AgentPrompt, AgentUsage } from '../shared/agent-ui'
+import { SourceDialog } from '../shared/source-dialog'
 import './style.css'
+
+const files = import.meta.glob<string>(['./pages/*.html.tsx', './pages/*.mdl.mdx', './app.ts', './routes.ts'],
+  { query: '?raw', eager: true, import: 'default' })
 
 const examples = [
   '列出所有未完成的任务和计划日期',
@@ -43,7 +47,7 @@ function Tasks() {
   const [error, setError] = useState('')
   const [hover, setHover] = useState<number>()
   const [task, setTask] = useState(examples[0])
-  const [modal, setModal] = useState<'usage' | 'help'>()
+  const [modal, setModal] = useState<'usage' | 'help' | 'html' | 'mdl'>()
   const [focus, setFocus] = useState(() => new URLSearchParams(location.search).get('view') === 'agent')
   const [script, setScript] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -156,12 +160,14 @@ function Tasks() {
       {error && <div className="task-error" role="alert">{error}<button className="icon" aria-label="关闭提示" onClick={() => setError('')}><X/></button></div>}
       <div className={'workspace tasks' + (focus ? ' expanded' : '')}>
         <section className="panel human" hidden={focus}>
-          <header><Monitor className="blue"/><h2>任务清单</h2></header>
+          <header><Monitor className="blue"/><h2>任务清单</h2>
+            <button className="source-link" onClick={() => setModal('html')}>HTML 源码</button></header>
           <ServerView send={send} hover={hover} onHover={setHover}/>
         </section>
         <section className="panel ai" hidden={focus}>
           <AgentView snapshot={snapshot} send={send} hover={hover} onHover={setHover} expand={null} notify={setError}>
             <span>服务端渲染</span>
+            <button className="source-link" onClick={() => setModal('mdl')}>MDL 源码</button>
           </AgentView>
         </section>
         <section className="panel terminal">
@@ -174,7 +180,10 @@ function Tasks() {
         ? '自然语言任务会将任务内容、页面和简短历史发送给 DeepSeek，可能产生费用。'
         : agentConnected ? '配置 DEEPSEEK_API_KEY 并重启 Agent 服务即可使用自然语言任务。' : 'Agent 服务未连接。'} 本地指令和脚本回放无需模型。</p>
     </main>
-    {modal && <Details kind={modal} agent={agent} close={() => setModal(undefined)}/>}
+    {modal === 'html' || modal === 'mdl'
+      ? <SourceDialog title={page.pageTitle} page={page.path.slice(1) || 'menu'} files={files}
+          backend={page.path === '/' ? './routes.ts' : './app.ts'} initial={modal} close={() => setModal(undefined)}/>
+      : modal && <Details kind={modal} agent={agent} close={() => setModal(undefined)}/>}
   </>
 }
 

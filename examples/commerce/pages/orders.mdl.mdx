@@ -1,0 +1,38 @@
+export function Orders({ page, components }) {
+  const { Text, Field, Action, Rows } = components
+  const [query, status, create] = page.toolbar
+  return <>
+    {'## 筛选与操作\n'}
+    <Field control={query}/>{'\n'}
+    <Field control={status}/>{'\n'}
+    <Action control={create}/>{'\n\n'}
+    {page.summary && <>
+      <Text value={page.summary.map(s => s.label + ' ' + s.value).join(' · ')}/>
+      {'\n有效订单含待付款，不含已取消。已收款计待发货、已发货、已完成\n\n'}
+    </>}
+    {'## '}<Text value={page.title}/>{' ('}{page.total}{')\n'}
+    {'单号  商品  客户  应付  状态  操作\n'}
+    {page.rows.length ? <Rows entries={page.rows.map(order => {
+      const customer = <Action control={order.customer}/>
+      const actions = order.actions.map(action => <Action control={action}/>).join(' ')
+      const quantity = order.kinds > 1 ? '等' + order.count + '件' : order.count > 1 ? '×' + order.count : ''
+      return {
+        text: <>#{order.id} <Text value={order.product}/>{quantity} {customer} <Text value={order.amount}/> <Text value={order.status}/> {actions}</>,
+        short: <>#{order.id} {customer} {actions}</>,
+      }
+    })}/> : '无匹配记录'}
+    {'\n\n## 分页\n第 '}{page.current}/{page.pages}{' 页  '}
+    {page.prev ? <Action control={page.prev}/> : '上一页（已到首页）'}{'  '}
+    {page.next ? <Action control={page.next}/> : '下一页（已到末页）'}
+  </>
+}
+
+# {props.title}
+
+<Location />
+
+<Orders {...props}/>
+
+<Navigation />
+
+<BatchHint />

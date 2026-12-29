@@ -1,3 +1,4 @@
+import { Fragment } from './jsx-runtime.js'
 import { controlHint, optionReason } from '../components/availability.js'
 import { describeField, type AIFieldRenderers } from './fields.js'
 import { lookup, type ComponentNode, type Components } from '../components/tree.js'
@@ -68,6 +69,22 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
     return changed.join('\n')
   }
 
+  // Inline primitives let an MDL template choose its own order, text and line breaks.
+  function Text({ value }: { value: string | number }) {
+    return escapeData(String(value))
+  }
+  function Field({ control: c }: { control: Control }) {
+    if (controlAction(c) !== 'fill') throw Error('Field 需要可填写的控件')
+    return control(c)
+  }
+  function Action({ control: c }: { control: Control }) {
+    if (controlAction(c) !== 'click') throw Error('Action 需要可执行的控件')
+    return control(c)
+  }
+  function Rows({ entries }: { entries: { text: string; short?: string }[] }) {
+    return rows(entries)
+  }
+
   function Location() {
     let line = page.path + ' · v' + version
     if (dialog && (dialog.presentation === 'modal' || dialog.parent)) {
@@ -84,6 +101,11 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
 
   function form(name: string, content: string) {
     return ':::form ' + name + '\n' + content + '\n:::'
+  }
+
+  function Form({ name, children }: { name?: string; children: unknown }) {
+    const body = Fragment({ children })
+    return name ? form(name, body) : body
   }
 
   function Tree() {
@@ -202,7 +224,7 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
     return lines.join('\n')
   }
   return {
-    components: { Location, Menu, Tree, Filters, Summary, Table, Pagination, Description, Fields, Items, Actions, Dialog, Navigation, BatchHint },
+    components: { Text, Field, Action, Rows, Form, Location, Menu, Tree, Filters, Summary, Table, Pagination, Description, Fields, Items, Actions, Dialog, Navigation, BatchHint },
     finish,
   }
 }

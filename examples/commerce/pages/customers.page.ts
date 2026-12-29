@@ -1,6 +1,10 @@
-import { definePage } from '@linghao-ai/mdui'
+import { definePage, type Control } from '@linghao-ai/mdui'
 import { nameIssue, validateName, type User } from './users.page'
 import { money, aggregate, type Order } from './order-data'
+
+export type CustomerRow = {
+  id: number; name: string; level: string; city: string; count: number; due: string; actions: Control[]
+}
 
 function cityIssue(input = '') {
   const city = input.trim()
@@ -18,7 +22,7 @@ export function customersPage(orders: Order[]) {
     initialState: () => home([]),
     onOpen: state => ({ state: home(state.users), message: '已打开客户管理' }),
     onBack: state => ({ state: { ...state, dialog: undefined }, message: '已返回客户列表' }),
-    render(state, { Input, Select, Button, Table, Dialog }) {
+    render(state, { Input, Select, Button, List, Dialog }) {
       const change = (patch: Partial<State>, message: string) => ({ state: { ...state, ...patch }, message })
       const edit = (dialog: User) => change({ dialog }, dialog.id ? '编辑客户 ' + dialog.name : '新增客户')
       const draft = state.dialog
@@ -47,7 +51,7 @@ export function customersPage(orders: Order[]) {
       const customers = state.users.filter(u =>
         (state.status === '全部' || (u.level ?? '普通') === state.status) &&
         (q.startsWith('#') ? '#' + u.id === q : [u.name, u.city ?? '', String(u.id)].some(v => v.toLowerCase().includes(q))))
-      return Table({
+      return List({
         title: '客户列表',
         batchHint: '点击客户所在行的订单或开单链接。新增或编辑时一次提交姓名、城市和等级。',
         toolbar: [
@@ -56,19 +60,17 @@ export function customersPage(orders: Order[]) {
           Button('新增客户', () => edit({ id: 0, name: '', role: '访客', status: '正常', level: '普通' })),
         ],
         data: customers,
-        columns: [
-          { label: '客户', heading: 'ID 姓名', cell: u => ({ kind: 'profile', id: u.id, name: u.name }) },
-          { label: '等级 / 城市', cell: u => ({ kind: 'stack', text: u.level ?? '普通', detail: u.city || '未填写' }) },
-          { label: '有效订单', heading: '有效订单(含待付款、排除已取消) 应付总额', cell: u => {
-            const valid = aggregate(orders.filter(o => o.userId === u.id))
-            return { kind: 'stack', text: valid.count + ' 笔', detail: money(valid.due) }
-          } },
-        ],
-        actions: user => [
-          Button('编辑', () => edit(user), { id: 'customer.edit' }),
-          Button('订单', () => ({ state, navigate: { path: '/orders', params: { userId: user.id } }, message: '查询 ' + user.name + ' 的订单' })),
-          Button('开单', () => ({ state, navigate: { path: '/orders/new', params: { userId: user.id } }, message: '为 ' + user.name + ' 开单' })),
-        ],
+        fields: { name: '客户', level: '等级', city: '城市', count: '有效订单', due: '应付总额' }, profile: 'name',
+        row(user): CustomerRow {
+          const { id, name } = user
+          const valid = aggregate(orders.filter(o => o.userId === id))
+          const actions = [
+            Button('编辑', () => edit(user), { id: 'customer.edit' }),
+            Button('订单', () => ({ state, navigate: { path: '/orders', params: { userId: user.id } }, message: '查询 ' + user.name + ' 的订单' })),
+            Button('开单', () => ({ state, navigate: { path: '/orders/new', params: { userId: user.id } }, message: '为 ' + user.name + ' 开单' })),
+          ]
+          return { id, name, level: user.level ?? '普通', city: user.city ?? '', count: valid.count, due: money(valid.due), actions }
+        },
         page: state.page, pageSize: 6, onPage: page => change({ page }, '已转到第 ' + page + ' 页'),
       })
     },

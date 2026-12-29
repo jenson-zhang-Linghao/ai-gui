@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1180" viewBox="0 0 1600 1180" role="img" aria-labelledby="title desc">
+<title id="title">MDUI 运行原理 · 从点击编辑到保存姓名</title>
+<desc id="desc">Agent 只读取精简的 MDL，选择数字操作。MarkdownBrowser 从 MDL 解析目标、保留 view，按 MDSP 提交表单。服务实例 A 返回编辑页，实例 B 根据 view 恢复状态，重新运行页面，校验并保存，返回回执与新页面。</desc>
+<style>
+text{font-family:"Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+.mono{font-family:Menlo,Consolas,"Liberation Mono","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",monospace}
+</style>
+<g id="background">
+<rect x="0" y="0" width="1600" height="1180" rx="0" fill="#F5F8FD" stroke="none" stroke-width="1.4"/>
+</g>
+<g id="heading">
+<g transform="translate(54 34) scale(1.5)">  <path d="M2 22.7 17 14a2 2 0 0 1 2 0l15 8.7a1.55 1.55 0 0 1 0 2.7L19 34a2 2 0 0 1-2 0L2 25.4a1.55 1.55 0 0 1 0-2.7Z" fill="#2752E9"/>
+  <path d="M2 16.5 17 7.8a2 2 0 0 1 2 0l15 8.7a1.55 1.55 0 0 1 0 2.7L19 27.8a2 2 0 0 1-2 0L2 19.2a1.55 1.55 0 0 1 0-2.7Z" fill="#94BDFF" stroke="#fff" stroke-width="1.5"/>
+  <path d="m2 10.2 15-8.6a2 2 0 0 1 2 0l15 8.6a1.55 1.55 0 0 1 0 2.7L19 21.6a2 2 0 0 1-2 0L2 12.9a1.55 1.55 0 0 1 0-2.7Z" fill="#3E70FF" stroke="#fff" stroke-width="1.5"/></g>
+<text x="126" y="77" font-size="46" font-weight="740" fill="#102442" text-anchor="start" xml:space="preserve">MDUI 运行原理</text>
+<text x="58" y="121" font-size="23" font-weight="500" fill="#485E78" text-anchor="start" xml:space="preserve">示例任务　把用户 101 的姓名从「张三」改为「张三丰」</text>
+<rect x="983" y="42" width="88" height="32" rx="8" fill="#E1EBFF" stroke="none" stroke-width="1.4"/>
+<text x="1027" y="64" font-size="17" font-weight="650" fill="#2453D7" text-anchor="middle" xml:space="preserve">MDL</text>
+<text x="1087" y="65" font-size="21" font-weight="530" fill="#102442" text-anchor="start" xml:space="preserve">用 Markdown 描述页面、字段和操作</text>
+<rect x="983" y="88" width="88" height="32" rx="8" fill="#D9F4EE" stroke="none" stroke-width="1.4"/>
+<text x="1027" y="110" font-size="17" font-weight="650" fill="#007966" text-anchor="middle" xml:space="preserve">MDSP</text>
+<text x="1087" y="111" font-size="20" font-weight="530" fill="#102442" text-anchor="start" xml:space="preserve">规定如何提交操作、执行业务并返回新页面</text>
+<path d="M56 150H1544" fill="none" stroke="#D5DFEC" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="56" y="176" width="62" height="62" rx="16" fill="#E3EDFF" stroke="none" stroke-width="1.4"/>
+<g transform="translate(69 189) scale(1.4)">
+<path d="M4 9Q4 7 6 7H20Q22 7 22 9V19Q22 21 20 21H6Q4 21 4 19Z M13 7V3 M11.5 3H14.5 M9 13V15 M17 13V15 M1 12V16 M25 12V16" fill="none" stroke="#2453D7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="136" y="201" font-size="29" font-weight="700" fill="#102442" text-anchor="start" xml:space="preserve">Agent</text>
+<text x="136" y="233" font-size="20" font-weight="470" fill="#485E78" text-anchor="start" xml:space="preserve">读正文，选择本页编号</text>
+<rect x="572" y="176" width="62" height="62" rx="16" fill="#ECE8FF" stroke="none" stroke-width="1.4"/>
+<g transform="translate(585 189) scale(1.4)">
+<path d="M2 6Q2 4 4 4H22Q24 4 24 6V20Q24 22 22 22H4Q2 22 2 20Z M2 9H24 M6 6.5H6.2 M10 6.5H10.2 M10 13L7 15.5L10 18 M16 13L19 15.5L16 18" fill="none" stroke="#6744C1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="652" y="201" font-size="29" font-weight="700" fill="#102442" text-anchor="start" xml:space="preserve">MarkdownBrowser</text>
+<text x="652" y="233" font-size="20" font-weight="470" fill="#485E78" text-anchor="start" xml:space="preserve">解析引用，管理版本和 view</text>
+<rect x="1100" y="176" width="62" height="62" rx="16" fill="#DDF4EF" stroke="none" stroke-width="1.4"/>
+<g transform="translate(1113 189) scale(1.4)">
+<path d="M3 5Q3 3 5 3H21Q23 3 23 5V9Q23 11 21 11H5Q3 11 3 9Z M3 16Q3 14 5 14H21Q23 14 23 16V20Q23 22 21 22H5Q3 22 3 20Z M7 7H8 M7 18H8 M16 7H19 M16 18H19" fill="none" stroke="#007966" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="1180" y="201" font-size="29" font-weight="700" fill="#102442" text-anchor="start" xml:space="preserve">MDSP 服务端</text>
+<text x="1180" y="233" font-size="20" font-weight="470" fill="#485E78" text-anchor="start" xml:space="preserve">运行页面程序，执行业务逻辑</text>
+</g>
+<g id="edit">
+<rect x="56" y="267" width="444" height="131" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="56" y="264" width="444" height="131" rx="18" fill="#fff" stroke="#2453D7" stroke-width="2"/>
+<rect x="572" y="267" width="456" height="131" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="572" y="264" width="456" height="131" rx="18" fill="#fff" stroke="#D5DFEC" stroke-width="1.5"/>
+<rect x="1100" y="267" width="444" height="131" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="1100" y="264" width="444" height="131" rx="18" fill="#fff" stroke="#D5DFEC" stroke-width="1.5"/>
+<g transform="translate(561 329.5) rotate(0)">
+<path d="M-52 0H-5" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(1089 329.5) rotate(0)">
+<path d="M-52 0H-5" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="80" y="285" width="36" height="36" rx="11" fill="#2453D7" stroke="none" stroke-width="1.4"/>
+<text x="98" y="312" font-size="21" font-weight="700" fill="#fff" text-anchor="middle" xml:space="preserve">1</text>
+<text x="130" y="311" font-size="24" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">点击编辑</text>
+<text x="80" y="361" font-size="21" font-weight="600" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">101 张三  [编辑](click:4)</text>
+<text x="596" y="310" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">把 click(4) 解析为业务动作</text>
+<text x="596" y="348" font-size="20" font-weight="600" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">user.edit   id="101"</text>
+<text x="596" y="378" font-size="19" font-weight="450" fill="#485E78" text-anchor="start" xml:space="preserve">附上列表页的版本和 view</text>
+<rect x="1124" y="287" width="85" height="32" rx="8" fill="#E2F5F0" stroke="none" stroke-width="1.4"/>
+<text x="1166.5" y="309" font-size="17" font-weight="650" fill="#007966" text-anchor="middle" xml:space="preserve">实例 A</text>
+<text x="1224" y="311" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">打开编辑页</text>
+<text x="1124" y="349" font-size="19" font-weight="600" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">POST /ai/action</text>
+<text x="1124" y="378" font-size="19" font-weight="450" fill="#485E78" text-anchor="start" xml:space="preserve">校验目标，运行用户 101 的编辑逻辑</text>
+<g transform="translate(1322 428) rotate(90)">
+<path d="M-25 0H-5" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g id="render">
+<rect x="56" y="440" width="444" height="211" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="56" y="437" width="444" height="211" rx="18" fill="#fff" stroke="#D5DFEC" stroke-width="1.5"/>
+<rect x="572" y="440" width="456" height="211" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="572" y="437" width="456" height="211" rx="18" fill="#fff" stroke="#D5DFEC" stroke-width="1.5"/>
+<rect x="1100" y="440" width="444" height="211" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="1100" y="437" width="444" height="211" rx="18" fill="#fff" stroke="#007966" stroke-width="2"/>
+<g transform="translate(511 542.5) rotate(180)">
+<path d="M-52 0H-5" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(1039 542.5) rotate(180)">
+<path d="M-52 0H-5" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="1124" y="455" width="36" height="36" rx="11" fill="#007966" stroke="none" stroke-width="1.4"/>
+<text x="1142" y="482" font-size="21" font-weight="700" fill="#fff" text-anchor="middle" xml:space="preserve">2</text>
+<text x="1174" y="481" font-size="24" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">返回编辑页 MDL</text>
+<text x="1463" y="481" font-size="17" font-weight="500" fill="#526985" text-anchor="start" xml:space="preserve">节选</text>
+<text x="1124" y="513" font-size="18" font-weight="600" fill="#9B5308" text-anchor="start" class="mono" xml:space="preserve">/users · v2 · view=ctx_edit</text>
+<text x="1124" y="537" font-size="17" font-weight="600" fill="#007966" text-anchor="start" class="mono" xml:space="preserve">:::form edit</text>
+<text x="1124" y="561" font-size="17" font-weight="500" fill="#102442" text-anchor="start" class="mono" xml:space="preserve">[name:text] 姓名 = "张三" (必填)</text>
+<text x="1124" y="585" font-size="17" font-weight="500" fill="#102442" text-anchor="start" class="mono" xml:space="preserve">[保存][3]</text>
+<text x="1124" y="609" font-size="17" font-weight="600" fill="#007966" text-anchor="start" class="mono" xml:space="preserve">:::</text>
+<text x="1124" y="633" font-size="17" font-weight="600" fill="#007966" text-anchor="start" class="mono" xml:space="preserve">[3]: action:user.save?id=101 "submit"</text>
+<text x="596" y="483" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">保留上下文，提取操作引用</text>
+<rect x="596" y="505" width="408" height="46" rx="10" fill="#FFF2DA" stroke="none" stroke-width="1.4"/>
+<g transform="translate(610 514) scale(1.4)">
+<path d="M6 10H17V19H6Z M8 10V7Q8 2 11.5 2Q15 2 15 7V10 M11.5 14V15" fill="none" stroke="#9B5308" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="653" y="535" font-size="20" font-weight="650" fill="#9B5308" text-anchor="start" class="mono" xml:space="preserve">view = ctx_edit</text>
+<text x="596" y="585" font-size="20" font-weight="600" fill="#6744C1" text-anchor="start" class="mono" xml:space="preserve">3 → user.save   id="101"</text>
+<text x="596" y="622" font-size="21" font-weight="500" fill="#485E78" text-anchor="start" xml:space="preserve">只把精简正文交给 Agent</text>
+<text x="80" y="483" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">Agent 看到的表单</text>
+<text x="80" y="525" font-size="20" font-weight="600" fill="#007966" text-anchor="start" class="mono" xml:space="preserve">:::form edit</text>
+<text x="80" y="558" font-size="18" font-weight="500" fill="#102442" text-anchor="start" class="mono" xml:space="preserve">[name:text] 姓名 = "张三" (必填)</text>
+<text x="80" y="591" font-size="21" font-weight="600" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">[保存](submit:3)</text>
+<text x="80" y="622" font-size="20" font-weight="600" fill="#007966" text-anchor="start" class="mono" xml:space="preserve">:::</text>
+<g transform="translate(278 681) rotate(90)">
+<path d="M-25 0H-5" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g id="submit">
+<rect x="56" y="693" width="444" height="216" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="56" y="690" width="444" height="216" rx="18" fill="#fff" stroke="#2453D7" stroke-width="2"/>
+<rect x="572" y="693" width="456" height="216" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="572" y="690" width="456" height="216" rx="18" fill="#fff" stroke="#D5DFEC" stroke-width="1.5"/>
+<rect x="1100" y="693" width="444" height="216" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="1100" y="690" width="444" height="216" rx="18" fill="#fff" stroke="#D5DFEC" stroke-width="1.5"/>
+<g transform="translate(561 798) rotate(0)">
+<path d="M-52 0H-5" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(1089 798) rotate(0)">
+<path d="M-52 0H-5" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#2453D7" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="80" y="711" width="36" height="36" rx="11" fill="#2453D7" stroke="none" stroke-width="1.4"/>
+<text x="98" y="738" font-size="21" font-weight="700" fill="#fff" text-anchor="middle" xml:space="preserve">3</text>
+<text x="130" y="737" font-size="24" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">一次提交姓名</text>
+<rect x="80" y="763" width="396" height="58" rx="10" fill="#EAF1FF" stroke="none" stroke-width="1.4"/>
+<text x="95" y="800" font-size="21" font-weight="650" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">submit(3, {name: "张三丰"})</text>
+<text x="80" y="855" font-size="20" font-weight="500" fill="#485E78" text-anchor="start" xml:space="preserve">3 是编辑页的保存编号。</text>
+<text x="80" y="886" font-size="20" font-weight="500" fill="#485E78" text-anchor="start" xml:space="preserve">Agent 无需拼接请求或回传整页。</text>
+<text x="596" y="737" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">校验表单范围，发送 JSON</text>
+<text x="596" y="771" font-size="17" font-weight="700" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">POST /ai/action</text>
+<text x="596" y="803" font-size="18" font-weight="600" fill="#9B5308" text-anchor="start" class="mono" xml:space="preserve">{"version":2, "view":"ctx_edit",</text>
+<text x="596" y="830" font-size="18" font-weight="500" fill="#102442" text-anchor="start" class="mono" xml:space="preserve"> "action":"user.save",</text>
+<text x="596" y="857" font-size="18" font-weight="500" fill="#102442" text-anchor="start" class="mono" xml:space="preserve"> "params":{"id":"101"},</text>
+<text x="596" y="884" font-size="18" font-weight="600" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve"> "fields":{"name":"张三丰"}}</text>
+<rect x="1124" y="713" width="85" height="32" rx="8" fill="#E2F5F0" stroke="none" stroke-width="1.4"/>
+<text x="1166.5" y="735" font-size="17" font-weight="650" fill="#007966" text-anchor="middle" xml:space="preserve">实例 B</text>
+<text x="1224" y="737" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">重建页面并保存</text>
+<path d="M1135 773v35" fill="none" stroke="#BED6ED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1129" y="766" width="12" height="12" rx="6" fill="#C57719" stroke="none" stroke-width="1.4"/>
+<text x="1156" y="779" font-size="19.5" font-weight="510" fill="#9B5308" text-anchor="start" xml:space="preserve">解密 view，恢复编辑页状态</text>
+<path d="M1135 808v35" fill="none" stroke="#BED6ED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1129" y="801" width="12" height="12" rx="6" fill="#2453D7" stroke="none" stroke-width="1.4"/>
+<text x="1156" y="814" font-size="19.5" font-weight="510" fill="#102442" text-anchor="start" xml:space="preserve">重新运行页面，创建处理函数</text>
+<path d="M1135 843v35" fill="none" stroke="#BED6ED" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1129" y="836" width="12" height="12" rx="6" fill="#2453D7" stroke="none" stroke-width="1.4"/>
+<text x="1156" y="849" font-size="19.5" font-weight="510" fill="#102442" text-anchor="start" xml:space="preserve">校验操作目标、字段范围和必填项</text>
+<rect x="1129" y="871" width="12" height="12" rx="6" fill="#2453D7" stroke="none" stroke-width="1.4"/>
+<text x="1156" y="884" font-size="19.5" font-weight="510" fill="#102442" text-anchor="start" xml:space="preserve">执行 user.save，更新姓名</text>
+<g transform="translate(1322 939) rotate(90)">
+<path d="M-25 0H-5" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</g>
+<g id="receipt">
+<rect x="56" y="951" width="444" height="108" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="56" y="948" width="444" height="108" rx="18" fill="#fff" stroke="#D5DFEC" stroke-width="1.5"/>
+<rect x="572" y="951" width="456" height="108" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="572" y="948" width="456" height="108" rx="18" fill="#fff" stroke="#D5DFEC" stroke-width="1.5"/>
+<rect x="1100" y="951" width="444" height="108" rx="18" fill="#E7EDF6" stroke="none" stroke-width="1.4"/>
+<rect x="1100" y="948" width="444" height="108" rx="18" fill="#fff" stroke="#007966" stroke-width="2"/>
+<g transform="translate(511 1002) rotate(180)">
+<path d="M-52 0H-5" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(1039 1002) rotate(180)">
+<path d="M-52 0H-5" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-12 -7 0 0 -12 7" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<rect x="1124" y="968" width="36" height="36" rx="11" fill="#007966" stroke="none" stroke-width="1.4"/>
+<text x="1142" y="995" font-size="21" font-weight="700" fill="#fff" text-anchor="middle" xml:space="preserve">4</text>
+<text x="1174" y="994" font-size="24" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">返回回执和新页面</text>
+<text x="1124" y="1032" font-size="20" font-weight="500" fill="#485E78" text-anchor="start" xml:space="preserve">用户列表 v3 · 新的 MDL 和 view</text>
+<text x="596" y="994" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">替换旧的 view 和引用表</text>
+<text x="596" y="1032" font-size="20" font-weight="500" fill="#485E78" text-anchor="start" xml:space="preserve">下一步从新页面重新读取编号</text>
+<text x="80" y="994" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">核对保存结果</text>
+<text x="80" y="1032" font-size="21" font-weight="600" fill="#007966" text-anchor="start" xml:space="preserve">成功 · 已更新 张三丰 (#101)</text>
+</g>
+<g id="note">
+<rect x="56" y="1085" width="1488" height="70" rx="17" fill="#122948" stroke="none" stroke-width="1.4"/>
+<text x="84" y="1129" font-size="23" font-weight="700" fill="#fff" text-anchor="start" xml:space="preserve">跨实例恢复</text>
+<path d="M236 1103V1137" fill="none" stroke="#49617F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="264" y="1129" font-size="20" font-weight="500" fill="#F3F7FF" text-anchor="start" xml:space="preserve">服务端把状态变更和版本等加密为 view，解释器原样回传。各实例使用相同的程序、初始数据和密钥，无需共享会话。</text>
+</g>
+</svg>

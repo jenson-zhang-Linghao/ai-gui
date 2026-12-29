@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-export { createHuman } from './renderers/html.js'
+export { createHuman, type ListTemplateProps, type MenuTemplateProps, type TreeTemplateProps, type DialogTemplateProps, type ModalTemplateProps } from './renderers/html.js'
 import { formId, Human as DefaultHuman } from './renderers/html.js'
 import { isSubmit, visibleControls } from './components/index.js'
 import type { Page } from './model.js'

@@ -1,0 +1,41 @@
+export function Users({ page, components }) {
+  const { Text, Field, Action, Rows, Pagination } = components
+  const [query, status, create] = page.toolbar
+  return <>
+    {'## 筛选与操作\n'}
+    <Field control={query}/>{'\n'}
+    <Field control={status}/>{'\n'}
+    <Action control={create}/>{'\n\n'}
+    {'## '}<Text value={page.title}/>{' ('}{page.total}{')\n'}
+    {'ID  姓名  角色  状态  操作\n'}
+    {page.rows.length ? <Rows entries={page.rows.map(row => {
+      const actions = row.actions.map(action => <Action control={action}/>).join(' ')
+      return {
+        text: <>{row.id} <Text value={row.name}/> <Text value={row.role}/> <Text value={row.status}/> {actions}</>,
+        short: <>{row.id} <Text value={row.name}/> {actions}</>,
+      }
+    })}/> : '无匹配记录'}
+    {'\n\n'}<Pagination/>
+  </>
+}
+
+export function Editor({ page, components }) {
+  const { Text, Form, Field, Action } = components
+  return <>
+    <Text value={page.description}/>{'\n\n'}
+    <Form name={page.submit.form}>
+      {page.fields.map(input => <><Field control={input}/>{'\n'}</>)}
+      <Action control={page.submit}/>{'  '}<Action control={page.cancel}/>
+    </Form>
+  </>
+}
+
+# {props.title}
+
+<Location />
+
+{props.page.kind === 'list' ? <Users {...props}/> : <Editor {...props}/>}
+
+<Navigation />
+
+<BatchHint />

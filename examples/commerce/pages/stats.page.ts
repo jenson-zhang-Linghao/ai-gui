@@ -1,6 +1,10 @@
-import { definePage } from '@linghao-ai/mdui'
+import { definePage, type Control } from '@linghao-ai/mdui'
 import type { User } from './users.page'
 import { money, orderAmounts, statuses, type Order } from './order-data'
+
+export type StatsRow = {
+  id: number; name: string; count: number; amount: string; paid: string; actions: Control[]
+}
 
 export const initialStats = () => ({ query: '按状态', status: '全部', page: 1 })
 
@@ -8,7 +12,7 @@ export function statsPage(orders: Order[], users: User[]) {
   const reset = () => ({ state: initialStats(), message: '已打开经营统计' })
   return definePage<ReturnType<typeof initialStats>>({
     path: '/stats', title: '经营统计', initialState: initialStats, onOpen: reset, onBack: reset,
-    render(state, { Table, Select, Button }) {
+    render(state, { List, Select, Button }) {
       const groupByUser = state.query === '按客户'
       const groups = new Map<number, { id: number; name: string; count: number; amount: number; paid: number }>()
       let valid = 0, total = 0, paid = 0
@@ -27,7 +31,7 @@ export function statsPage(orders: Order[], users: User[]) {
         groups.set(id, row)
       }
       const data = Array.from(groups.values()).sort((a, b) => groupByUser ? b.amount - a.amount || a.id - b.id : a.id - b.id)
-      return Table({
+      return List({
         title: '订单分布 · 金额不含已取消',
         batchHint: '提交 group 后可点击对应行的查订单链接，订单列表自动带筛选',
         summary: [
@@ -39,16 +43,15 @@ export function statsPage(orders: Order[], users: User[]) {
           Select('状态', state.status, ['全部', ...statuses], status => ({ state: { ...state, status, page: 1 }, message: '统计 · ' + status }), { name: 'status' }),
         ],
         data,
-        columns: [
-          { label: groupByUser ? '客户' : '状态', heading: groupByUser ? 'ID 姓名' : '状态', cell: r => groupByUser ? { kind: 'profile', name: r.name, id: r.id } : r.name },
-          { label: '笔数', cell: r => String(r.count) },
-          { label: '应付金额', cell: r => money(r.amount) },
-          { label: '已收款', cell: r => money(r.paid) },
-        ],
-        actions: r => [Button('查订单', () => ({
-          state, navigate: { path: '/orders', params: { userId: groupByUser ? r.id : undefined, status: groupByUser ? state.status : r.name } },
-          message: '查看' + r.name + '的订单明细',
-        }))],
+        fields: { name: groupByUser ? '客户' : '状态', count: '笔数', amount: '应付金额', paid: '已收款' },
+        profile: groupByUser ? 'name' : undefined,
+        row(r): StatsRow {
+          const actions = [Button('查订单', () => ({
+            state, navigate: { path: '/orders', params: { userId: groupByUser ? r.id : undefined, status: groupByUser ? state.status : r.name } },
+            message: '查看' + r.name + '的订单明细',
+          }))]
+          return { id: r.id, name: r.name, count: r.count, amount: money(r.amount), paid: money(r.paid), actions }
+        },
         page: state.page, pageSize: 6, onPage: page => ({ state: { ...state, page }, message: '第 ' + page + ' 页' }),
       })
     },

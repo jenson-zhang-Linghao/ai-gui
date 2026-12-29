@@ -1,0 +1,2 @@
+.source-tabs {display:flex;gap:6px;margin:16px 0}
+.source-tabs button[aria-pressed=true] {border-color:#b9ccfa;color:var(--blue);background:#edf3ff}

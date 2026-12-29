@@ -1,4 +1,6 @@
-import { definePage } from '@linghao-ai/mdui'
+import { definePage, type Control } from '@linghao-ai/mdui'
+
+export type UserRow = Pick<User, 'id' | 'name' | 'role' | 'status'> & { actions: Control[] }
 
 const roles = ['管理员', '编辑员', '访客']
 const statuses = ['全部', '正常', '禁用']
@@ -66,7 +68,7 @@ export default definePage<State>({
   onOpen: state => ({ state: home(state.users), message: '已打开用户管理页面' }),
   onBack: state => ({ state: state.dialog ? close(state) : home(state.users), message: '已返回用户列表' }),
 
-  render(state, { Input, Select, Button, Dialog, Table }) {
+  render(state, { Input, Select, Button, Dialog, List }) {
     function change(patch: Partial<State>, message: string) {
       return { state: { ...state, ...patch }, message }
     }
@@ -102,7 +104,7 @@ export default definePage<State>({
       })
     }
 
-    return Table({
+    return List({
       title: '用户列表',
       toolbar: [
         Input('搜索姓名或 ID', state.query, query => change({ query, page: 1 }, query ? '已搜索 ' + query : '已清空搜索'), { name: 'query' }),
@@ -110,20 +112,20 @@ export default definePage<State>({
         Button('新增用户', () => edit({ id: 0, name: '', role: '访客', status: '正常' }), { id: 'user.create' }),
       ],
       data: filtered(state),
-      columns: [
-        { label: '用户', heading: 'ID  姓名', cell: u => ({ kind: 'profile', id: u.id, name: u.name }) },
-        { label: '角色', cell: u => u.role },
-        { label: '状态', cell: u => ({ kind: 'badge', text: u.status, active: u.status === '正常' }) },
-      ],
-      actions: user => [
-        Button('编辑', () => edit(user), { id: 'user.edit' }),
-        Button(verb(user), () => change({ dialog: { kind: 'confirm', user } },
-          '请确认是否' + verb(user) + ' ' + user.name), { id: user.status === '正常' ? 'user.disable' : 'user.enable' }),
-        Button('订单', () => ({
-          state, navigate: { path: '/orders', params: { userId: user.id } },
-          message: '已打开 ' + user.name + '（ID ' + user.id + '）的订单',
-        }), { id: 'user.orders' }),
-      ],
+      fields: { name: '用户', role: '角色', status: '状态' }, profile: 'name',
+      row(user): UserRow {
+        const { id, name, role, status } = user
+        const actions = [
+          Button('编辑', () => edit(user), { id: 'user.edit' }),
+          Button(verb(user), () => change({ dialog: { kind: 'confirm', user } },
+            '请确认是否' + verb(user) + ' ' + user.name), { id: user.status === '正常' ? 'user.disable' : 'user.enable' }),
+          Button('订单', () => ({
+            state, navigate: { path: '/orders', params: { userId: user.id } },
+            message: '已打开 ' + user.name + '（ID ' + user.id + '）的订单',
+          }), { id: 'user.orders' }),
+        ]
+        return { id, name, role, status, actions }
+      },
       page: state.page, pageSize,
       onPage: page => change({ page }, '已转到第 ' + page + ' 页'),
     })

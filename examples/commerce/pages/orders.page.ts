@@ -8,6 +8,19 @@ import {
 } from './order-data'
 
 export { initialOrders }
+
+export type OrderRow = {
+  id: number
+  sku: number
+  product: string
+  kinds: number
+  count: number
+  customer: Control
+  amount: string
+  status: Order['status']
+  actions: Control[]
+}
+
 const customerLabel = (u: User) => u.name + ' (#' + u.id + ')'
 const formTitle = (draft: Draft) => draft.id ? '编辑订单 #' + draft.id : '新增订单'
 
@@ -72,7 +85,7 @@ export function ordersPage(customers: readonly User[]) {
     onOpen: state => ({ state: home(state.orders), message: '已打开订单查询页面' }),
     onBack: back,
 
-    render(state, { Input, Quantity, Select, Button, Dialog, Table }) {
+    render(state, { Input, Quantity, Select, Button, Dialog, List }) {
       const change = (patch: Partial<State>, message: string) => ({ state: { ...state, ...patch }, message })
       const cancel = () => back(state)
       const visit = (user: User) => ({
@@ -268,37 +281,39 @@ export function ordersPage(customers: readonly User[]) {
       const linked = customers.find(u => state.query.toLowerCase() === 'uid:' + u.id)
       const data = matches(state)
       const rollup = aggregate(data)
-      return Table({
+      const query = Input('订单号、商品或用户', state.query, value =>
+        change({ query: value, page: 1 }, value ? '已搜索 ' + value : '已清空搜索'), { name: 'query' })
+      const status = Select('状态', state.status, ['全部', ...statuses], value =>
+        change({ status: value, page: 1 }, '订单状态 · ' + value), { name: 'status' })
+      const create = Button('新增订单', () => ({
+        state, navigate: { path: '/orders/new', params: { userId: linked?.id } }, message: '已打开新增订单表单',
+      }))
+      return List({
+        title: linked ? customerLabel(linked) + ' 的订单' : '订单列表',
+        toolbar: [query, status, create],
+        batchHint: orderBatchHint(true, !linked),
         summary: state.query || state.status !== '全部' ? [
           { label: '有效订单', value: rollup.count + ' 笔' },
           { label: '应付总额', value: money(rollup.due) },
           { label: '已收款', value: money(rollup.paid) },
         ] : undefined,
-        title: linked ? customerLabel(linked) + ' 的订单' : '订单列表',
-        batchHint: orderBatchHint(true, !linked),
-        toolbar: [
-          Input('订单号、商品或用户', state.query, query => change({ query, page: 1 }, query ? '已搜索 ' + query : '已清空搜索'), { name: 'query' }),
-          Select('状态', state.status, ['全部', ...statuses], status => change({ status, page: 1 }, '订单状态 · ' + status), { name: 'status' }),
-          Button('新增订单', () => ({ state, navigate: { path: '/orders/new', params: { userId: linked?.id } }, message: '已打开新增订单表单' })),
-        ],
         data,
-        columns: [
-          { label: '商品 / 单号', heading: '商品 单号', cell: o => ({ kind: 'stack', text: products[o.items[0].sku].name + (o.items.length > 1 ? ' 等' + o.items.length + '种' : o.items[0].count > 1 ? ' ×' + o.items[0].count : ''), detail: '#' + o.id }) },
-          { label: '用户 / 金额', heading: '用户(点击查看) 金额', cell: o => {
-            const u = customer(o.userId)
-            return { kind: 'stack', text: u.name, detail: money(totals(o).due), link: Button(u.name, () => visit(u), { id: 'order.customer' }) }
-          } },
-          { label: '状态', cell: o => ({
-            kind: 'badge', text: o.status, active: o.status === '已完成',
-            tone: o.status === '待付款' ? 'orange' : o.status === '待发货' ? 'blue' : o.status === '已发货' ? 'purple' : undefined,
-          }) },
-        ],
-        actions: order => {
-          const changeStatus = transitions[order.status]
-          const actions = [Button('详情', () => change({ dialog: { kind: 'detail', order } }, '查看订单 #' + order.id), { id: 'order.details' })]
-          if (changeStatus) actions.push(Button(changeStatus.action, () =>
-            change({ dialog: { kind: 'confirm', order } }, '请确认订单 #' + order.id + ' ' + changeStatus.action)))
-          return actions
+        fields: { id: '单号', product: '商品', customer: '客户', amount: '应付', status: '状态' },
+        row(order): OrderRow {
+          const { id, items, status } = order
+          const product = products[items[0].sku].name
+          const user = customer(order.userId)
+          const customerLink = Button(user.name, () => visit(user), { id: 'order.customer' })
+          const amount = money(totals(order).due)
+          const actions = [Button('详情', () => change({ dialog: { kind: 'detail', order } },
+            '查看订单 #' + id), { id: 'order.details' })]
+          const next = transitions[status]
+          if (next) actions.push(Button(next.action, () =>
+            change({ dialog: { kind: 'confirm', order } }, '请确认订单 #' + id + ' ' + next.action)))
+          return {
+            id, sku: items[0].sku, product, kinds: items.length, count: items.reduce((sum, item) => sum + item.count, 0),
+            customer: customerLink, amount, status, actions,
+          }
         },
         page: state.page, pageSize: 6,
         onPage: page => change({ page }, '已转到第 ' + page + ' 页'),

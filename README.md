@@ -2,7 +2,7 @@
 
 **同一个页面，给人渲染 HTML，给 Agent 渲染可操作的 Markdown。**
 
-[English](README.en.md) · [快速运行](#本地启动) · [协议中心](docs/protocol/README.md) · [开发指南](docs/framework.md) · [实验台与 Agent](docs/playground.md)
+[English](README.en.md) · [快速运行](#本地启动) · [运行原理图](docs/protocol/mdui-runtime.png) · [协议中心](docs/protocol/README.md) · [开发指南](docs/framework.md) · [实验台与 Agent](docs/playground.md)
 
 假设用户说「把张三的姓名改成张三丰」。人可以在表格里点「编辑」，填写姓名并保存。Agent 可以从 Markdown 找到同一行的 `[编辑](click:4)`，进入编辑页后提交 `submit(3, { name: "张三丰" })`。两条路径都由服务端的页面程序校验并执行。
 
@@ -30,6 +30,8 @@ cd mdui
 npm ci
 npm run dev
 ```
+
+商城和任务中心的所有页面都可[对照两份服务端模板和共享后端](docs/mdx.md#其他示例)。在[订单列表](http://127.0.0.1:5173/orders?view=single)点击「HTML 源码」或「MDL 源码」，对照[HTML 表格](examples/commerce/pages/orders.html.tsx)和[面向 Agent 的逐行列表](examples/commerce/pages/orders.mdl.mdx)。两份模板独立编写，共用[订单数据和事件处理函数](examples/commerce/pages/orders.page.ts)。
 
 打开[订单实验台](http://127.0.0.1:5173/)，试一次完整的改名操作。
 

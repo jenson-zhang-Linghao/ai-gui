@@ -1,0 +1,7 @@
+# {props.title}
+
+<Location />
+
+{props.page.navigation.map(link => (
+  <>- <Action control={link}/> <Text value={link.path}/>{'\n  '}<Text value={link.description}/></>
+)).join('\n\n')}

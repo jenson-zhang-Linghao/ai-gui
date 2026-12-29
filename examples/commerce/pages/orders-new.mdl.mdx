@@ -1,0 +1,37 @@
+export function OrderEditor({ page, components }) {
+  const { Text, Form, Field, Action, Rows } = components
+  const items = page.rows ?? []
+  const search = items[0]?.style === 'search' && items[0].controls?.[0]?.form === 'search' ? items[0] : undefined
+  const render = c => c.type === 'button' || c.type === 'action' ? <Action control={c}/> : <Field control={c}/>
+  return <>
+    <Text value={page.description}/>{'\n\n'}
+    {search && <>
+      <Form name="search">{search.controls.map(render).join('  ')}</Form>{'\n'}
+    </>}
+    <Form name={page.submit.form}>
+      {page.fields.map(input => <><Field control={input}/>{'\n'}</>)}
+      {items.length > (search ? 1 : 0) && <>
+        <Rows entries={items.filter(item => item !== search).map(item => {
+          const title = <>{item.selected ? '已选 ' : ''}<Text value={item.title}/></>
+          const details = <Text value={item.detail || ''}/>
+          const actions = (item.controls ?? []).map(render)
+          return {
+            text: [title, details, ...actions].filter(Boolean).join(' '),
+            short: ['choice', 'item'].includes(item.style) ? [title, ...actions].filter(Boolean).join(' ') : undefined,
+          }
+        })}/>{'\n'}
+      </>}
+      <Action control={page.submit}/>{'  '}<Action control={page.cancel}/>
+    </Form>
+  </>
+}
+
+# {props.title}
+
+<Location />
+
+<OrderEditor {...props}/>
+
+<Navigation />
+
+<BatchHint />
