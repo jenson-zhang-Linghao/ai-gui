@@ -217,3 +217,43 @@ test('停止独立服务中的任务会中断模型，页面版本过期时不�
   assert.equal(session.snapshot.version, 1)
   assert.equal(calls, 1)
 })
+
+test('Pi 按任务注入业务认证，切换用户不复用凭证，模型和任务日志不接收请求头', async t => {
+  const middleware = createMiddleware(commerce)
+  const seen: string[] = []
+  const api = await listen((req, res, next) => {
+    seen.push([req.method, req.headers.authorization, req.headers['x-tenant']].join(' '))
+    return middleware(req, res, next)
+  })
+  t.after(api.close)
+  const notes: string[] = []
+  const prompts: string[] = []
+  const agent = createAgent(api.origin, { note: (_, text) => notes.push(text) }, config, scripted(context => {
+    prompts.push(JSON.stringify(context))
+    return click('用户管理', true)(context)
+  }))
+  let token = 'private-1'
+  await agent.run('打开用户管理', {
+    headers: { 'X-Tenant': 'private-crm' },
+    fetch: (input, init) => {
+      const headers = new Headers(init?.headers)
+      headers.set('Authorization', 'Bearer ' + token)
+      token = 'private-2'
+      return fetch(input, { ...init, headers })
+    },
+  })
+  assert.equal(agent.status.outcome, 'executed')
+  assert.doesNotMatch(JSON.stringify(agent.status), /private-/)
+  await agent.run('打开用户管理', { version: 1, headers: { Authorization: 'Bearer private-3' } })
+  assert.equal(agent.status.outcome, 'executed')
+  await agent.run('打开用户管理')
+  assert.equal(agent.status.outcome, 'executed')
+  assert.deepEqual(seen, [
+    'GET Bearer private-1 private-crm', 'POST Bearer private-2 private-crm',
+    'GET Bearer private-3 ', 'POST Bearer private-3 ', 'GET  ', 'POST  ',
+  ])
+  await agent.run('读取页面', { fetch: async () => { throw Error('Bearer private-4') } })
+  assert.equal(agent.status.outcome, 'error')
+  assert.equal(prompts.length, 3)
+  assert.doesNotMatch(JSON.stringify({ prompts, notes, status: agent.status }), /private-/)
+})

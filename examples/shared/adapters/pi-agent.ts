@@ -13,6 +13,8 @@ const maxCalls = 24
 type Outcome = NonNullable<AgentStatus['outcome']>
 type Observation = Pick<Round, 'mode' | 'markdown'>
 type Events = { publish?: () => void; note?: (command: string, message: string, ok: boolean) => void }
+type RunOptions = Pick<BrowserOptions, 'headers' | 'fetch' | 'files' | 'onView' | 'onDownload'> &
+  (NonNullable<BrowserOptions['start']> | { version?: never; view?: never })
 const submission = obj({ fields: opt(map(union([str(), num(), bool()]))), action: opt(union([int(), lit('back')])), done: opt(bool()) })
 const editOptions = obj({
   op: oneOf(['fill', 'select', 'clear', 'reset']), name: opt(str()), value: opt(union([str(), num(), bool()])), form: opt(str()),
@@ -72,13 +74,22 @@ export function createAgent(origin: string, events: Events = {}, config = loadCo
     publish()
   }
 
-  async function run(task: string, start?: { version: number; view?: string } & Pick<BrowserOptions, 'files' | 'onView' | 'onDownload'>) {
+  async function run(task: string, options: RunOptions = {}) {
     if (current || !status.ready) return
     const controller = transport = new AbortController()
     const requests: NonNullable<AgentStatus['requests']> = []
-    const browser = new MarkdownBrowser({ url: origin, signal: controller.signal, start,
-      files: start?.files, onDownload: start?.onDownload, onView: start?.onView, trace: entry => requests.push(entry) })
-    const attachments = Array.from(start?.files ?? [], ([ref, file]) => ({ ref, name: file.name, size: file.size }))
+    const { version, view, files, headers, fetch: transportFetch, onDownload, onView } = options
+    const start = version === undefined ? undefined : { version, view }
+    const browser = new MarkdownBrowser({
+      url: origin, signal: controller.signal, start, files, headers, onDownload, onView,
+      trace: entry => requests.push(entry),
+      // Errors from a host's auth client can contain credentials. Never relay them to Pi or the lab.
+      fetch: transportFetch && (async (input, init) => {
+        try { return await transportFetch(input, init) }
+        catch { throw Error('业务请求失败，请检查认证配置和网络连接') }
+      }),
+    })
+    const attachments = Array.from(files ?? [], ([ref, file]) => ({ ref, name: file.name, size: file.size }))
     const seen = new Map<string, string>()
     const history: string[] = []
     const repeated = new Map<string, number>()

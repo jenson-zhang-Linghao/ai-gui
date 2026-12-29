@@ -68,7 +68,7 @@ POST /ai/action 200 {"version":2,"view":"[页面上下文]","action":"lamp.toggl
 日志中的 `[页面上下文]` 是脱敏占位符。若要单独验证已发布的 npm 包，可在空目录中保存 [demo.mjs](demo.mjs)，再运行以下命令。
 
 ```sh
-npm install @linghao-ai/mdui@0.8.0 @linghao-ai/markdown-browser@0.3.0
+npm install @linghao-ai/mdui@0.8.1 @linghao-ai/markdown-browser@0.4.0
 node demo.mjs
 ```
 

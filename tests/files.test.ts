@@ -208,3 +208,31 @@ test('解释器拒绝无表单文件、路径型文件名和错误版本附件�
   assert.equal(browser.getFile('file_1'), undefined)
   assert.equal(browser.page, draft)
 })
+
+test('自定义请求头和 fetch 支持文件下载及 multipart 上传，自动生成边界', async t => {
+  const middleware = createMiddleware(filesApp)
+  const requests: { authorization?: string; type?: string }[] = []
+  const api = await listen((req, res, next) => {
+    requests.push({ authorization: req.headers.authorization, type: req.headers['content-type'] })
+    return middleware(req, res, next)
+  })
+  t.after(api.close)
+  let calls = 0
+  const browser = new MarkdownBrowser({
+    url: api.origin, headers: [['Authorization', 'Bearer private'], ['Content-Type', 'text/plain']],
+    fetch: (input, init) => {
+      calls++
+      if (init?.body instanceof FormData) assert.equal(new Headers(init.headers).has('Content-Type'), false)
+      return fetch(input, init)
+    },
+  })
+  await browser.open('/files')
+  const download = await browser.click(1)
+  assert.ok(download.download)
+  const result = await browser.submit(3, { attachment: download.download.ref })
+  assert.equal(result.message, '已校验 2 个订单号')
+  assert.equal(calls, 4)
+  assert.equal(requests.length, calls)
+  assert.ok(requests.every(req => req.authorization === 'Bearer private'))
+  assert.match(requests.at(-1)!.type!, /^multipart\/form-data; boundary=/)
+})

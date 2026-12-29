@@ -200,3 +200,85 @@ test('无效响应不能替换上次页面，禁止外部跳转和未声明的�
   assert.equal(browser.markdown, before)
   assert.equal(calls, 2)
 })
+
+test('每个实例复制请求头，自定义 fetch 覆盖读取、导航和提交，跟踪不含认证头', async t => {
+  const middleware = createMiddleware(commerce)
+  const seen: string[] = []
+  const api = await listen((req, res, next) => {
+    seen.push([req.method, req.url, req.headers.authorization, req.headers['x-step']].join(' '))
+    return middleware(req, res, next)
+  })
+  t.after(api.close)
+  const trace: RequestTrace[] = []
+  const input = new Headers({ Authorization: 'Bearer secret-A', Accept: 'text/plain', 'content-type': 'foo' })
+  let steps = 0
+  const original = globalThis.fetch
+  const a = new MarkdownBrowser({
+    url: api.origin, headers: input, trace: r => trace.push(r),
+    fetch: async (url, init) => {
+      assert.equal(init?.redirect, 'error')
+      assert.equal(init?.credentials, 'omit')
+      assert.ok(init?.signal instanceof AbortSignal)
+      assert.ok(init.headers instanceof Headers)
+      assert.equal(init.headers.get('Accept'), 'text/markdown')
+      assert.equal(init.headers.get('Content-Type'), init.method === 'POST' ? 'application/json' : null)
+      assert.equal(init.headers.has('x-step'), false)
+      init.headers.set('x-step', String(++steps))
+      return original(url, init)
+    },
+  })
+  input.set('authorization', 'Bearer secret-B')
+  const b = new MarkdownBrowser({ url: api.origin, headers: input })
+  await Promise.all([a.open('/users'), b.read()])
+  const result = await a.submit({ query: '101' })
+  assert.ok(result.ok)
+  assert.equal(steps, 3)
+  assert.deepEqual(seen.sort(), [
+    'GET /ai/page Bearer secret-A 1', 'GET /ai/page Bearer secret-B ',
+    'POST /ai/action Bearer secret-A 2', 'POST /ai/action Bearer secret-A 3',
+  ])
+  assert.equal(input.get('accept'), 'text/plain')
+  assert.equal(input.has('x-step'), false)
+  assert.doesNotMatch(JSON.stringify({ a, b, result, trace }), /secret-|authorization/i)
+  assert.equal(globalThis.fetch, original)
+})
+
+test('自定义 fetch 保留取消信号，失败后不重试且释放实例锁', async () => {
+  const stop = new AbortController()
+  let calls = 0
+  const browser = new MarkdownBrowser({
+    url: 'https://example.invalid', signal: stop.signal,
+    fetch: async (_, init) => {
+      calls++
+      if (calls === 1) throw Error('offline')
+      stop.abort(Error('cancelled'))
+      init!.signal!.throwIfAborted()
+      throw Error('missing abort')
+    },
+  })
+  await assert.rejects(browser.read(), /offline/)
+  await assert.rejects(browser.read(), /cancelled/)
+  assert.equal(calls, 2)
+})
+
+test('认证失败优先报告 HTTP 状态，拒绝暴露无效请求头与网关响应正文', async () => {
+  const url = 'https://example.invalid'
+  assert.throws(() => new MarkdownBrowser({ url, headers: { Authorization: 'Bearer private\ninvalid' } }),
+    { name: 'TypeError', message: 'MarkdownBrowser 请求头格式无效' })
+  for (const status of [401, 403]) {
+    const trace: RequestTrace[] = []
+    const browser = new MarkdownBrowser({
+      url, start: { version: 9, view: 'private_view' }, headers: { Authorization: 'Bearer private_token' },
+      trace: r => trace.push(r),
+      fetch: async () => new Response('private_gateway_message', { status }),
+    })
+    await assert.rejects(browser.read(), error => {
+      assert(error instanceof Error)
+      assert.match(error.message, new RegExp('HTTP ' + status))
+      assert.doesNotMatch(error.message, /private|页面已变化/)
+      return true
+    })
+    assert.deepEqual(trace.map(r => r.status), [status])
+    assert.doesNotMatch(JSON.stringify(trace), /private/)
+  }
+})

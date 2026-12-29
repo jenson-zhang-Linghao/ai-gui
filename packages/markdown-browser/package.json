@@ -1,6 +1,6 @@
 {
   "name": "@linghao-ai/markdown-browser",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Interpret MDL pages and submit numbered actions and forms over MDSP.",
   "type": "module",
   "repository": {

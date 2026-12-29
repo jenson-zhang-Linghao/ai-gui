@@ -4,7 +4,7 @@
 
 ## 从 0.7 升级到 0.8
 
-MDUI 0.8.0 依赖 `@linghao-ai/markdown-browser@0.3.0`。独立运行解释器的应用也请升级到该版本。普通表单沿用原有的 JSON 提交方式。
+MDUI 0.8.1 依赖 `@linghao-ai/markdown-browser@0.4.0`，支持通过 [`headers` 和 `fetch`](https://github.com/jenson-zhang-Linghao/mdui/blob/main/packages/markdown-browser/README.md#自定义请求头和-fetch) 按实例传入业务凭证。独立运行解释器的应用也请升级到该版本。普通表单沿用原有的 JSON 提交方式。
 
 - 解释器新增本地表单草稿，可用 `fill`、`select`、`clear` 和 `reset` 编辑，再用 `submit` 一次提交。
 - [文件扩展](#文件上传与下载)在显式表单中支持 `file` 字段，沿用 MDL 与 MDSP v0.2 的 `click` 和 `submit`。下载时页面和版本保持不变。
@@ -82,6 +82,8 @@ console.log(result.status, session.snapshot.markdown)
 `GET /ai/view` 返回带版本号的 HTML 文档，表单提交到 `POST /ai/ui-action`。后端完成校验和处理后返回新 HTML。AI 使用 `GET /ai/page` 和 `POST /ai/action` 读写 Markdown。AI 提交 `{ view, version, action: "user.save", params: { id: "101" }, fields: { role: "编辑员" } }`，原生表单自动携带隐藏的 view。外部写入需应用自己管理事务。
 
 自定义主题时从 `@linghao-ai/mdui/ssr` 导入 `createHuman` 和 `createHtmlRenderer`，传入 `createMiddleware(app, { html: createHtmlRenderer(createHuman(theme)) })`。纯 Node 会话可省略 HTML 渲染器。调试工具使用 `useGuiSession(onError)`，快照包含 Markdown、操作信息和日志。人类视图通过 `<ServerView send={send}/>` 独立读取 HTML。旧的客户端 MDX 模式和渲染回传接口已移除。
+
+需要 Bearer 认证时，为每个会话创建一个稳定的 Fetch 函数 `request`，在其中设置 Authorization、限制目标地址并指定 `credentials: "omit"`。将同一个函数传给 `useGuiSession(onError, request)` 和 `<ServerView send={send} fetch={request}/>`。独立使用时，`<FrameView fetch={request}/>`、`createPageActions(request)` 和 `post(path, data, request)` 也接受该函数。省略时沿用原生 fetch。
 
 默认模板已编译。Vite 中可直接导入可信的 `*.mdl.mdx` 或 `*.ai.mdx`，在 tsconfig 的 `types` 列表中加入 `@linghao-ai/mdui/mdx/types`。Node 直接运行的路由和 Vite 配置需预先用 `compileTemplate(source, path)` 生成 ESM 文件，生成代码会引用 `@linghao-ai/mdui/mdx/jsx-runtime`。
 

@@ -21,9 +21,15 @@ try {
   write('browser.mjs', `
     import assert from 'node:assert/strict'
     import { MarkdownBrowser } from '@linghao-ai/markdown-browser'
-    const browser = new MarkdownBrowser({ url: 'https://example.invalid' })
-    globalThis.fetch = async () => new Response('# Home\\n/ · v1 · view=private\\n[Go][3]\\n\\n[3]: action:go "click"', {
-      headers: { 'Content-Type': 'text/markdown', 'X-Page-Version': '1' }
+    const browser = new MarkdownBrowser({
+      url: 'https://example.invalid',
+      headers: { 'X-Client': 'standalone' },
+      fetch: async (url, init) => {
+        assert.equal(new Headers(init.headers).get('X-Client'), 'standalone')
+        return new Response('# Home\\n/ · v1 · view=private\\n[Go][3]\\n\\n[3]: action:go "click"', {
+          headers: { 'Content-Type': 'text/markdown', 'X-Page-Version': '1' }
+        })
+      },
     })
     assert.equal(await browser.read(), '# Home\\n/ · v1\\n[Go](click:3)')
   `)

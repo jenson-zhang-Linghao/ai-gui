@@ -122,6 +122,19 @@ Agent 服务和命令行客户端都通过 [MarkdownBrowser](../packages/markdow
 - `review` 在 Markdown 的位置行声明核对步骤时取代普通提交。例如 `核对（确认=1，返回=2）` 对应本页两个 click 链接。停留不产生请求，确认或返回会提交对应链接。打开核对页时 `done:true` 不会结束任务。模型可按用户指示确认模拟数据。
 - `report` 在本地结束任务并给出回答、追问或已执行操作的回执。
 
+### 为每个任务传入业务凭证
+
+在可信的 Node.js 宿主中调用 [Pi 适配器](../examples/shared/adapters/pi-agent.ts) 时，可按任务传入 [MarkdownBrowser 的认证配置](../packages/markdown-browser/README.md#自定义请求头和-fetch)。
+
+```ts
+const agent = createAgent(businessOrigin)
+await agent.run('查询客户张三', {
+  headers: { Authorization: `Bearer ${token}` },
+})
+```
+
+也可以传入 `fetch: authenticatedFetch`，复用已有的登录会话。每个任务创建独立的解释器，配置只用于访问业务服务。多用户并发时为每个用户分别创建 Agent。示例 HTTP 服务的 `/ai/task` 不接收任意请求头或函数，接入时由可信的服务端根据已验证的用户会话提供配置。请勿把凭证放入任务文本。
+
 ### 单独运行 Agent
 
 `npm run dev` 和 `npm run preview` 会启动两个独立的 Node 进程。浏览器向业务服务提交手动操作，向 Agent 服务提交自然语言任务，并在本地合并业务回执和 Agent 事件。业务服务不加载模型，也不接收任务文本。Agent 停机时仍可操作业务页面和回放脚本。

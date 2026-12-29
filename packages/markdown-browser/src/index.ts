@@ -12,6 +12,10 @@ export type RequestTrace = {
 }
 export type BrowserOptions = {
   url: string
+  /** Copied at construction. MDSP manages Accept and Content-Type. */
+  headers?: HeadersInit
+  /** Native Fetch-compatible transport, scoped to this browser instance. */
+  fetch?: typeof fetch
   signal?: AbortSignal
   files?: ReadonlyMap<string, File>
   onDownload?: (file: File, info: Download) => void
@@ -35,7 +39,11 @@ export class MarkdownBrowser {
 
   constructor(options: BrowserOptions) {
     this.#files = new Map(options.files)
-    this.#options = { ...options, start: options.start && { ...options.start } }
+    let headers: Headers
+    // Some Fetch implementations include the rejected header value in the exception.
+    try { headers = new Headers(options.headers) }
+    catch { throw new TypeError('MarkdownBrowser 请求头格式无效') }
+    this.#options = { ...options, headers, start: options.start && { ...options.start } }
   }
 
   /** Resolve only files explicitly granted by the host or received by this browser. */
@@ -102,7 +110,7 @@ export class MarkdownBrowser {
   }
 
   async #request(body?: { version: number; view?: string }, expected?: number) {
-    const { url, signal, trace } = this.#options
+    const { url, signal, trace, fetch: send = globalThis.fetch } = this.#options
     if (typeof url !== 'string' || !URL.canParse(url)) throw Error('Agent 业务服务地址无效，请检查服务版本并重启')
     const base = new URL(url)
     if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.href !== base.origin + '/')
@@ -112,15 +120,22 @@ export class MarkdownBrowser {
     const payload = body && encodeRequest(body)
     const json = typeof payload === 'string' ? payload : undefined
     const timeout = AbortSignal.timeout(30000)
-    const response = await fetch(new URL(path, base), {
-      method, redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-      headers: { Accept: 'text/markdown', ...(json && { 'Content-Type': 'application/json' }) },
-      body: payload,
+    // Give each request its own headers. Fetch supplies the boundary for FormData.
+    const headers = new Headers(this.#options.headers)
+    headers.set('Accept', 'text/markdown')
+    if (json) headers.set('Content-Type', 'application/json')
+    else headers.delete('Content-Type')
+    const response = await send(new URL(path, base), {
+      method, credentials: 'omit', redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      headers, body: payload,
     })
     const version = Number(response.headers.get('x-page-version'))
     trace?.({ method, path, body: body?.view ? JSON.stringify({ ...body, view: '[页面上下文]' }, (_, v) => isFile(v) ? '[文件]' : v) : json,
       bytes: json ? new TextEncoder().encode(json).length : undefined,
       viewBytes: body?.view?.length, status: response.status, version: version || undefined })
+    // Authentication gateways may respond without an MDL document or page version.
+    if (response.status === 401) throw Error('业务服务认证失败（HTTP 401），请检查登录凭证')
+    if (response.status === 403) throw Error('业务服务拒绝访问（HTTP 403），请检查访问权限')
     if (response.status === 409 || (expected !== undefined && expected !== version))
       throw Error('页面已变化或任务已停止，请重新发起任务')
     if (/^attachment(?:;|$)/i.test(response.headers.get('content-disposition') ?? '')) {

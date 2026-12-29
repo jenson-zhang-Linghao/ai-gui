@@ -128,7 +128,9 @@ if (!reply.ok) throw Error(reply.message)
 console.log(browser.markdown)
 ```
 
-仓库版 MarkdownBrowser 也支持[分步填写](packages/markdown-browser/README.md#分步填写)。用 `fill`、`select`、`clear` 和 `reset` 在本地编辑，最后通过 `submit` 一次提交当前表单。
+MarkdownBrowser 0.4.0 支持按实例配置 [`headers` 和 `fetch`](packages/markdown-browser/README.md#自定义请求头和-fetch)。接入已有登录系统时，可由可信宿主[按任务传入业务凭证](docs/playground.md#为每个任务传入业务凭证)。
+
+MarkdownBrowser 也支持[分步填写](packages/markdown-browser/README.md#分步填写)。用 `fill`、`select`、`clear` 和 `reset` 在本地编辑，最后通过 `submit` 一次提交当前表单。
 
 要接入自己的业务，先看[从零声明一个应用](docs/framework.md#从零声明一个应用)、[服务端 MDX 模板](docs/mdx.md)和[完整的客户端与服务端示例](docs/protocol/demo.mjs)。从旧包升级可查阅[迁移要点](packages/mdui/README.md#从-07-升级到-08)。
 

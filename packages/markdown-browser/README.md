@@ -25,6 +25,37 @@ if (!saved.ok) throw Error(saved.message)
 console.log(saved.page.markdown)
 ```
 
+## 自定义请求头和 fetch
+
+从 0.4.0 起，每个 `MarkdownBrowser` 可以独立设置 `headers` 和 `fetch`，两项均可省略。接入 CRM 时，可以在创建实例时传入当前用户的访问令牌。
+
+```js
+const browser = new MarkdownBrowser({
+  url: businessOrigin,
+  headers: { Authorization: `Bearer ${token}` },
+})
+await browser.open('/customers')
+```
+
+如果会话需要续期，可通过自定义 `fetch` 在每次请求前取最新令牌。以下示例中，宿主的 `session` 绑定当前用户，`getAccessToken()` 负责按需刷新令牌。
+
+```js
+const browser = new MarkdownBrowser({
+  url: businessOrigin,
+  fetch: async (input, init) => {
+    const headers = new Headers(init?.headers)
+    headers.set('Authorization', `Bearer ${await session.getAccessToken()}`)
+    return fetch(input, { ...init, headers })
+  },
+})
+await browser.open('/customers')
+```
+
+- `headers` 接受标准 `HeadersInit`，支持对象、键值对数组和 `Headers`。构造时复制，每个请求再单独复制。请求默认使用 `credentials: 'omit'`，登录凭证由宿主通过 Authorization 请求头提供。
+- SDK 对 `/ai/page` 和 `/ai/action` 统一设置 `Accept: text/markdown`，JSON 请求使用 `Content-Type: application/json`。GET 和文件上传时会移除手工指定的 Content-Type，由 Fetch 自动生成 multipart 边界。
+- `fetch` 默认为 `globalThis.fetch`。需要动态获取凭证时可在回调中更新请求头。请保留原请求的 URL、请求体、取消信号和禁止重定向的设置。SDK 的 `trace` 不记录请求头，不要在自定义回调中输出凭证。
+- 业务服务返回 HTTP 401 或 403 时，SDK 抛出带状态码的错误，不自动重试。切换用户时创建新实例，避免复用上一位用户的页面上下文和草稿。
+
 ## 分步填写
 
 从 0.3.0 起，解释器支持分步填写和一次提交。沿用上面的示例，在点击编辑之后、保存之前运行下面的代码。
