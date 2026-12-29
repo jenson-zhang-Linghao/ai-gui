@@ -79,15 +79,34 @@ console.log(result.message, session.snapshot.markdown)
 `GET /ai/page` 提供当前版本、字段、取值范围和动作。[MarkdownBrowser](../packages/markdown-browser/README.md) 负责解析引用和业务字段、管理版本和上下文，支持 `open`、`read`、`click`、`submit`、`back`。Agent 可将单次选择直接交给 `execute`。已有传输层的客户端可用 `prepareAction` 生成请求体。每个请求都会重建对应的处理函数。参见[完整交互示例](protocol/example.md)。
 
 - `Field` 使用声明中的 `name`。为 `Input`、`Select` 和 `Quantity` 的最后一个选项传入 `{ name: 'role' }` 等稳定名称。旧页面缺少名称时使用 `id` 或有效的字段标签。
-- 同一页字段名必须唯一。提供 `rowId` 后框架自动添加后缀，例如 `quantity.2`，提交时完整保留这个键。
+- 同一表单内字段名必须唯一。未声明表单时按整页检查。提供 `rowId` 后框架自动添加后缀，例如 `quantity.2`，提交时完整保留这个键。
 - `POST /ai/action` 接收 `{ view, version, action, params, fields? }`。原生 HTML 使用 `fields.name` 这样的表单名称。后端校验版本、字段、可写状态和提交目标。禁止提交旧的数字字段名。字段值省略表示保留，空字符串表示清空。
-- 输入时只修改本地草稿。提交前的编辑对另一个视图不可见。筛选和独立字段可以单独应用。业务回调应返回新状态，在最终提交时管理外部事务。
+- 输入时只修改本地草稿。提交前的编辑对另一个视图不可见。未声明表单的页面可单独提交筛选字段。业务回调应返回新状态，在最终提交时管理外部事务。
+
+### 表单容器
+
+在 `definePage` 的 `render` 中，从第二个参数取出 `Page`、`Form`、`Input` 和 `Button`。以下片段展示同页查询和编辑，两个表单都使用 `name`。
+
+```ts
+return Page({ title: '客户', children: [
+  Form({ name: 'search', children: [
+    Input('关键词', state.query, setQuery, { name: 'name' }),
+    Button('查询', search, { id: 'customer.search', submit: true }),
+  ] }),
+  Form({ name: 'edit', children: [
+    Input('姓名', state.name, setName, { name: 'name', required: true }),
+    Button('保存', save, { id: 'customer.save', submit: true }),
+  ] }),
+] })
+```
+
+`Form` 可包含 `Section` 和 `Row`，不可嵌套其他表单。每个表单至少声明一个提交操作。`Button` 和 `Action` 用 `submit: true` 声明提交，普通点击不传字段。不同表单的提交操作须能通过业务动作和固定参数唯一定位。自定义 HTML 字段渲染器应将 `form` 属性和字段名一起传给原生输入控件，以支持无脚本提交。
 
 ## Agent 接入边界
 
 业务中间件只负责业务会话、页面渲染与操作校验。[Agent 服务](../examples/shared/agent-service.ts)在独立进程内加载模型并管理任务、日志和停止信号。启动时指定目标业务地址，Agent 只通过 `GET /ai/page` 和 `POST /ai/action` 与该地址交互。[实验台](../examples/shared/lab.ts)在浏览器合并业务快照和 Agent SSE 日志，并把任务和停止请求发往 Agent 端口。见[独立部署说明](playground.md#单独运行-agent)。
 
-[解释器](../packages/markdown-browser/src/actions.ts) 只解析当前 Markdown。服务须返回 `text/markdown`，位置行版本须与 `X-Page-Version` 一致。提交响应首行提供成功或失败回执，空一行后是页面。核对页位置行带有 `核对（确认=1，返回=2）` 标记，两项均须指向当前页面的 click 链接。已有 HTTP 批量接口仍可供旧脚本使用，Pi 每轮只选一个可见操作。
+[解释器](../packages/markdown-browser/src/actions.ts) 只解析当前 Markdown。服务须返回 `text/markdown`，位置行版本须与 `X-Page-Version` 一致。提交响应首行提供成功或失败回执，空一行后是页面。核对页位置行带有 `核对（确认=1，返回=2）` 标记，两项均须指向当前页面的 click 链接。旧脚本可使用 HTTP 批量接口导航和操作独立字段，显式表单须使用 submit，Pi 每轮只选一个可见操作。
 
 ## 语义字段与渲染解耦
 

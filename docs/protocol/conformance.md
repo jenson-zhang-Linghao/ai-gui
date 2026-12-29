@@ -1,4 +1,4 @@
-# AIML / AISP v0.1 兼容性检查
+# AIML / AISP v0.2 兼容性检查
 
 [协议中心](README.md) · [AIML](aiml.md) · [AISP](aisp.md) · [完整报文](example.md)
 
@@ -16,9 +16,11 @@ X-Page-Version: 8
 # 名片
 /profile · v8 · view=ctx_8
 
+:::form profile
 [displayName:text] 姓名 = "张三" (必填)
 [owner:text:locked] 创建人 = "管理员"
 [保存][59]  [返回][83]
+:::
 
 [59]: action:entry.save?id=635&group=A%2BB "submit"
 [83]: action:entry.close "click"
@@ -36,6 +38,9 @@ X-Page-Version: 8
 | C06 | 把响应头版本改为 9，正文仍是 v8 | 拒绝错误版本，不交给模型 |
 | C07 | 新页面把 83 重新定义为另一个目标 | 按最新一页解析。禁止从旧表取参数或重放先前的选择 |
 | C08 | 已有操作等待响应时再次调用 | 参考 SDK 直接拒绝重叠请求，调用方应等待结果再决定下一步 |
+| C09 | [双表单页](aiml.md#31-表单容器)中把 query 传给确认选择，或仅传 query 省略编号 | 本地拒绝，零请求 |
+| C10 | 两个表单均有 name，各自有独立的提交链接 | 按提交编号选择字段，同一表单内重名则拒绝整页 |
+| C11 | 嵌套、重名、未闭合、缺少 submit、容器外混入字段或 submit | 拒绝整页，保留上一份有效页面 |
 
 C01 发送到 `POST /ai/action` 的预期 JSON 如下。比较解析后的对象，属性顺序与空白无关。
 
@@ -65,6 +70,9 @@ C01 发送到 `POST /ai/action` 的预期 JSON 如下。比较解析后的对象
 | S08 | 页面数据中存在字面文本 `[按钮][3]` | 用户数据不会产生可执行链接或新增字段 |
 | S09 | 在实例 A 读页、实例 B 提交，在新实例 C 重新读取最新结果 | 相同配置下无需共享页面会话。C 可从最新上下文重建结果 |
 | S10 | 旧版本号连同与它匹配的旧 view 一起重放 | 无共享存储模式可能允许分支。不能把版本检查当成全局防重放机制 |
+| S11 | 直接构造请求，混入另一表单的字段或省略显式表单的动作 | 返回 400，在任何字段回调前拒绝，版本不变 |
+| S12 | A、B 表单都有 name，B 还有未填的必填字段。提交 A | 只更新 A 的 name，B 不参与本次校验 |
+| S13 | 同一表单有多个提交按钮 | 各自执行对应处理函数，字段范围相同 |
 
 **错误类型必须区分。** 400 加 Markdown 回执表示可以展示业务失败页面。400 加 JSON 错误表示请求格式或操作组合有误。409 表示当前请求与页面不一致。网络超时意味着写入结果未知。在后三种情况下，禁止把错误文本当成成功页面，禁止自动重提写操作。
 
@@ -74,11 +82,12 @@ C01 发送到 `POST /ai/action` 的预期 JSON 如下。比较解析后的对象
 
 ```sh
 npm run mdx
-node --import tsx --test tests/protocol-example.test.ts tests/markdown-browser.test.ts tests/server-render.test.ts tests/stateless.test.ts
+node --import tsx --test tests/protocol-example.test.ts tests/markdown-browser.test.ts tests/server-render.test.ts tests/stateless.test.ts tests/forms.test.ts
 ```
 
 | 范围 | 对应测试 |
 | --- | --- |
+| 表单容器、同名字段与两端越界校验 | [forms.test.ts](../../tests/forms.test.ts) |
 | 直接读取文档中的 HTTP 示例，检查编号、参数与响应 | [protocol-example.test.ts](../../tests/protocol-example.test.ts) |
 | 同时打开两份页面、拒绝类型错配、保留有效页面 | [markdown-browser.test.ts](../../tests/markdown-browser.test.ts) |
 | 服务端 HTML 与 Markdown、字段校验、草稿回滚和转义 | [server-render.test.ts](../../tests/server-render.test.ts) |

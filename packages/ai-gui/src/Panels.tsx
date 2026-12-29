@@ -1,4 +1,4 @@
-import { parseLine, parseReferences, type PageRequest, type MarkdownField, type MarkdownLink } from './protocol.js'
+import { parseForms, parseLine, parseReferences, type PageRequest, type MarkdownField, type MarkdownLink } from './protocol.js'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { ArrowUp, Check, CircleHelp, CornerDownRight, Copy, Maximize2, Minimize2, SquareTerminal, Trash2, Bot, ChartNoAxesColumn, Timer, Activity, CircleCheck, X } from 'lucide-react'
 import type { LabSnapshot } from './presentation.js'
@@ -44,22 +44,24 @@ export function AgentView({ snapshot, send, hover, onHover, expand, notify, chil
   const { markdown: content, view } = parseReferences(snapshot.markdown)
   const lines = content.split('\n')
   const version = Number(/^\/\S* · v(\d+)/m.exec(content)?.[1])
-  const parsed = lines.map(parseLine)
+  const parsed = parseForms(content)
   const tokens = parsed.flat()
-  const fields = tokens.filter((t): t is MarkdownField => t.kind === 'field' && !t.blocked)
-  const submits = tokens.filter((t): t is MarkdownLink => t.kind === 'submit')
-  const [editing, edit] = useState<string>()
+  const editable = tokens.filter((t): t is MarkdownField => t.kind === 'field' && !t.blocked)
+  const [editing, edit] = useState<MarkdownField>()
+  const fields = editable.filter(t => t.form === editing?.form)
+  const submits = tokens.filter((t): t is MarkdownLink => t.kind === 'submit' && t.form === editing?.form)
   const editor = useRef<HTMLFormElement>(null)
   useEffect(() => { edit(undefined); onHover(undefined) }, [version, onHover])
   function perform(token: MarkdownField | MarkdownLink) {
+    const first = editable.find(f => f.form === token.form)
     if (token.kind === 'field') {
-      edit(token.name)
+      edit(token)
       const input = editor.current?.elements.namedItem(token.name)
       if (input instanceof HTMLElement) input.focus()
-    } else if (token.kind === 'submit' && fields.length) {
+    } else if (token.kind === 'submit' && first) {
       const button = editor.current?.querySelector<HTMLButtonElement>('button[value="' + token.ref + '"]')
       if (button) editor.current?.requestSubmit(button)
-      else edit(fields[0].name)
+      else edit(first)
     } else send(token.kind === 'submit' ? { action: token.ref, fields: {} } : 'click(' + token.ref + ')', 'AI 视图', version)
   }
   async function copy() {
@@ -79,7 +81,7 @@ export function AgentView({ snapshot, send, hover, onHover, expand, notify, chil
     let from = 0
     for (const t of parsed[i]) {
       const ref = t.kind === 'field' ? undefined : t.ref
-      const disabled = t.blocked && !(t.kind === 'submit' && !t.busy && fields.length)
+      const disabled = t.blocked && !(t.kind === 'submit' && !t.busy && editable.some(f => f.form === t.form))
       parts.push(line.slice(from, t.index),
         <button key={t.index} className="ref" data-linked={ref && hover === ref || undefined}
           disabled={disabled} title={t.label} aria-label={t.kind === 'field' ? t.name + ' ' + t.label : t.label}
@@ -114,7 +116,7 @@ export function AgentView({ snapshot, send, hover, onHover, expand, notify, chil
       <div className="code markdown" key={lines[0]}>
         {lines.map((line, i) => <div key={i} data-line={i+1}><span>{code(line, i)}</span></div>)}
       </div>
-      {editing ? <form ref={editor} key={version} className="inline-fill" onSubmit={e => {
+      {editing ? <form ref={editor} key={version + ':' + editing.form} className="inline-fill" onSubmit={e => {
         e.preventDefault()
         const button = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
         const action = Number(button?.value) || undefined
@@ -125,18 +127,18 @@ export function AgentView({ snapshot, send, hover, onHover, expand, notify, chil
         send({ action, fields: values }, 'AI 视图', version)
       }}>
         {fields.map(f => <label key={f.name}><span>{f.label} · {f.name}</span>
-          {f.options ? <select name={f.name} aria-label={f.label} required={f.required} defaultValue={f.value} autoFocus={editing === f.name}>
+          {f.options ? <select name={f.name} aria-label={f.label} required={f.required} defaultValue={f.value} autoFocus={editing.name === f.name}>
             {(!f.value || (f.type !== 'select' && !f.required)) && <option value="">未设置</option>}
             {f.value && !f.options.includes(f.value) && <option value={f.value} disabled>{f.value}</option>}
             {f.options.map(o => <option key={o} value={o}>{o}</option>)}
-          </select> : <input name={f.name} aria-label={f.label} required={f.required} defaultValue={f.value} autoFocus={editing === f.name}
+          </select> : <input name={f.name} aria-label={f.label} required={f.required} defaultValue={f.value} autoFocus={editing.name === f.name}
             type={f.type === 'date' ? 'date' : ['integer','number'].includes(f.type) ? 'number' : 'text'}
             min={f.min} max={f.max} step={f.type === 'integer' ? 1 : 'any'} maxLength={f.maxLength ?? 40}/>}
         </label>)}
         <div className="actions">
           {submits.map(t => <button className="primary" key={t.ref} value={t.ref} disabled={t.busy}>{t.label}</button>)}
           {!submits.length && <button className="primary">应用</button>}
-          {fields.some(f => f.type === 'search') && <button value="search" formNoValidate>搜索</button>}
+          {!editing.form && fields.some(f => f.type === 'search') && <button value="search" formNoValidate>搜索</button>}
           <button type="button" className="icon" aria-label="关闭" onClick={() => edit(undefined)}><X/></button>
         </div>
       </form> : <div className="ai-foot"><span className="purple">MD</span>

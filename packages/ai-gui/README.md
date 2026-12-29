@@ -160,7 +160,7 @@ console.log(session.snapshot.markdown)
 
 - 人类端可通过 `createHuman({ fields: { date: MyDateInput }, actions: { resetDate: MyReset } })` 替换渲染器。字段渲染器接收 `field`、当前字符串 `value`、表单控件 `name` 及可选的清空按钮属性 `clearButton`，可以组合 `@linghao-ai/ai-gui/react` 的 `DefaultField`。组件树的动作渲染器按名称注册，将 `buttonProps` 传给按钮。
 - AI 端由框架生成业务名、类型、标签、当前值和约束。行内字段自动追加 `.行ID`，例如 `plannedDate.4`。使用 `defineRoutes(entries, { aiFields: { date: ({ value }) => value || '未安排' } })` 单独定制值文本。自定义输出会转义，不会增加动作编号。
-- `name` 使用以英文字母或下划线开头的稳定标识，可包含数字、点和短横线，最长 80 个字符，保留字为 `back`。批次支持名称、可见标签和行限定符，如 `#7/deliveryDate`。同一页面最终字段名必须唯一。
+- `name` 使用以英文字母或下划线开头的稳定标识，可包含数字、点和短横线，最长 80 个字符，保留字为 `back`。批次支持名称、可见标签和行限定符，如 `#7/deliveryDate`。同一表单内最终字段名必须唯一。无容器时按整页检查。
 - 原有 `defineComponent`、`Custom`、`Button` 等继续可用。自定义执行器可以通过 `controlAction(control)` 判断该发出 `fill` 还是 `click`。
 
 ## 控件状态
@@ -180,3 +180,22 @@ console.log(session.snapshot.markdown)
 - 自定义 React 字段会收到 `disabled`、`readOnly` 和 `disabledOptions`。不可写时不提供 `clear`。自定义动作会收到 `disabled` 和 `busy`。AI 文本由框架追加状态与原因。
 - 单条命令和批次每一步均检查当前状态，禁止的操作返回 400，不调用该控件的处理函数。先填字段再点击刚启用的按钮可在同一批完成。版本冲突仍返回 409。
 - 处理状态由业务数据决定，框架不会自动跟踪异步请求。省略不应公开的控件，并在业务端校验权限和提交条件。
+
+## 表单容器
+
+在 `definePage` 的 `render` 中，从第二个参数取出 `Page`、`Form`、`Input` 和 `Button`。以下片段展示同页查询和编辑，两个表单都使用 `name`。
+
+```ts
+return Page({ title: '客户', children: [
+  Form({ name: 'search', children: [
+    Input('关键词', state.query, setQuery, { name: 'name' }),
+    Button('查询', search, { id: 'customer.search', submit: true }),
+  ] }),
+  Form({ name: 'edit', children: [
+    Input('姓名', state.name, setName, { name: 'name', required: true }),
+    Button('保存', save, { id: 'customer.save', submit: true }),
+  ] }),
+] })
+```
+
+`Form` 可包含 `Section` 和 `Row`，不可嵌套其他表单。每个表单至少声明一个提交操作。`Button` 和 `Action` 用 `submit: true` 声明提交，普通点击不传字段。不同表单的提交操作须能通过业务动作和固定参数唯一定位。自定义 HTML 字段渲染器应将 `form` 属性和字段名一起传给原生输入控件，以支持无脚本提交。

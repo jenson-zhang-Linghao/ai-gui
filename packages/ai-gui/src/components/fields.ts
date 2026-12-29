@@ -24,7 +24,7 @@ export type FieldDefinition<S> = Base & FieldAvailability & (
   | (Flag & Nullable<S, boolean>)
 )
 export type ActionDefinition<S> = Availability & {
-  name: string; label: string; danger?: boolean; batchBoundary?: boolean
+  name: string; label: string; danger?: boolean; submit?: boolean; batchBoundary?: boolean
   onExecute: () => Change<S> | Promise<Change<S>>
 }
 

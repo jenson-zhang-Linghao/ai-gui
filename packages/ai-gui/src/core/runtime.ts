@@ -1,7 +1,7 @@
 import { bindings } from './identity.js'
 import { assertAvailable, assertWritable, isAvailable } from '../components/availability.js'
 import type { Components } from '../components/tree.js'
-import { controlAction, createComponents, isDialog, visibleControls, type Change, type Page, type View } from '../components/index.js'
+import { bindForms, controlAction, createComponents, isDialog, visibleControls, type Change, type Page, type View } from '../components/index.js'
 
 export type Command =
   | { action: 'read' | 'back' }
@@ -38,6 +38,7 @@ export function definePage<S>(definition: Definition<S>) {
       ...definition.render(state, components), path: definition.path, pageTitle: definition.title,
     }
     const visible = visibleControls(page)
+    bindForms(page, visible)
     if (page.kind === 'tree') {
       const effects = new Map(controls.map((control, i) => [control, handlers[i]]))
       if (visible.length !== controls.length || new Set(visible).size !== controls.length || visible.some(c => !effects.has(c)))
@@ -58,9 +59,10 @@ export function definePage<S>(definition: Definition<S>) {
       const name = row?.id === undefined ? base : base + '.' + row.id
       if (!/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(name) || ['__proto__', 'prototype', 'constructor'].includes(name))
         throw Error('请为字段「' + c.label + '」指定有效的业务名称')
-      if (names.has(name)) throw Error('表单字段重名，请指定不同的 name 或 rowId：' + name)
+      const key = (c.form ?? '') + ':' + name
+      if (names.has(key)) throw Error('表单字段重名，请指定不同的 name 或 rowId：' + name)
       c.name = name
-      names.add(name)
+      names.add(key)
     }
 
     async function apply(cmd: Command): Promise<Change<S>> {

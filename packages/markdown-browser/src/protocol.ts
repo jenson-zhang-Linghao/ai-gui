@@ -3,7 +3,7 @@
 export type FormRequest = { fields: Record<string, string | number | boolean>; action?: number }
 export type PageRequest = string | FormRequest
 
-type Token = { index: number; text: string; label: string; blocked: boolean }
+type Token = { form?: string; index: number; text: string; label: string; blocked: boolean }
 export type MarkdownField = Token & {
   kind: 'field'; name: string; type: string; value: string; options?: string[]; required: boolean
   min?: string; max?: string; maxLength?: number
@@ -40,6 +40,48 @@ export function parseLine(line: string): (MarkdownField | MarkdownLink)[] {
       required: /[（(，]必填[，)）]/.test(hints), blocked: !!locked })
   }
   return tokens
+}
+
+// Parse the compact body as a document. A single line cannot identify its owner.
+export function parseForms(markdown: string) {
+  const forms = new Set<string>()
+  const fields = new Set<string>()
+  let form: string | undefined
+  let hasSubmit = false
+  let unscoped = false
+  const lines = markdown.split('\n').map(line => {
+    if (line.trimStart().startsWith(':::')) {
+      if (line === ':::') {
+        if (!form) throw Error('表单结束标记没有对应的开始标记')
+        if (!hasSubmit) throw Error('表单缺少 submit 操作：' + form)
+        form = undefined
+      } else {
+        const name = /^:::form ([\p{L}_][\p{L}\p{N}_.-]*)$/u.exec(line)?.[1]
+        if (!name) throw Error('表单标记格式错误')
+        if (form) throw Error('表单不能嵌套')
+        if (forms.has(name)) throw Error('表单名称重复：' + name)
+        forms.add(name)
+        form = name
+        hasSubmit = false
+      }
+      return []
+    }
+    const tokens = parseLine(line)
+    for (const token of tokens) {
+      if (form) token.form = form
+      else if (token.kind !== 'click') unscoped = true
+      if (token.kind === 'submit') hasSubmit = true
+      if (token.kind === 'field') {
+        const key = (form ?? '') + ':' + token.name
+        if (fields.has(key)) throw Error('Markdown 中存在重复的操作或字段：' + token.name)
+        fields.add(key)
+      }
+    }
+    return tokens
+  })
+  if (form) throw Error('表单未闭合：' + form)
+  if (forms.size && unscoped) throw Error('字段和 submit 操作必须位于表单内')
+  return lines
 }
 
 // Reference definitions are transport data. Only the compact body goes to the model.

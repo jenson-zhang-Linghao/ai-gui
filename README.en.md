@@ -15,13 +15,17 @@ The Agent uses HTTP and Markdown. It needs no graphical browser, DOM access or s
 
 ## Protocol drafts
 
-[AIML (AI Markup Language)](docs/protocol/aiml.md) defines a Markdown page, fields, action references and interpreter behavior. [AISP (AI Server Pages)](docs/protocol/aisp.md) defines the HTTP exchange, server-side page reconstruction, action handling and rendering. The [worked example](docs/protocol/example.md) follows one user edit through validation and submission. Both v0.1 drafts are in Chinese. See the [protocol guide](docs/protocol/README.md) and [compatibility checklist](docs/protocol/conformance.md).
+AIML v0.2 supports `:::form name` blocks ending in `:::`. Each submit link accepts only fields from its own block. The interpreter and server check this independently. The HTTP payload stays the same. See the [two-form example](docs/protocol/aiml.md#31-表单容器).
+
+[AIML (AI Markup Language)](docs/protocol/aiml.md) defines a Markdown page, fields, action references and interpreter behavior. [AISP (AI Server Pages)](docs/protocol/aisp.md) defines the HTTP exchange, server-side page reconstruction, action handling and rendering. The [worked example](docs/protocol/example.md) follows one user edit through validation and submission. Both v0.2 drafts are in Chinese. See the [protocol guide](docs/protocol/README.md) and [compatibility checklist](docs/protocol/conformance.md).
 
 For example, a server might return this excerpt from a user form.
 
 ```md
+:::form edit
 [name:text] 姓名 = "张三" (必填)
 [保存][3]
+:::
 
 [3]: action:user.save?id=101 "submit"
 ```
@@ -94,6 +98,6 @@ npm run pack:framework
 npm run test:package
 ```
 
-The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/ai-gui`. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.1.0.tgz ./linghao-ai-ai-gui-0.5.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/ai-gui/README.md) for the optional entry points and runnable Node examples.
+The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/ai-gui`. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.2.0.tgz ./linghao-ai-ai-gui-0.6.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/ai-gui/README.md) for the optional entry points and runnable Node examples.
 
 Use `npm run preview` or `npm run preview:tasks` to serve the builds with the required Node middleware. Static hosting alone cannot run the session and action endpoints.

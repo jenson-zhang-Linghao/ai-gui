@@ -1,6 +1,6 @@
 {
   "name": "@linghao-ai/ai-gui",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "Versioned actions for React and Markdown views of the same application.",
   "repository": {
@@ -106,6 +106,6 @@
     "@types/react-dom": "19.2.3"
   },
   "dependencies": {
-    "@linghao-ai/markdown-browser": "0.1.0"
+    "@linghao-ai/markdown-browser": "0.2.0"
   }
 }

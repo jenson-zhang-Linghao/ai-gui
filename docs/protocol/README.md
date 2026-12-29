@@ -1,6 +1,6 @@
 # AIML 与 AISP
 
-**AI-GUI 协议草案 v0.1** · [项目首页](../../README.md) · [English overview](../../README.en.md#protocol-drafts)
+**AI-GUI 协议草案 v0.2** · [项目首页](../../README.md) · [English overview](../../README.en.md#protocol-drafts)
 
 在一个用户列表中，「编辑」可以出现很多次。Agent 能看到「101 张三」旁边的 `[编辑](click:4)`，但换个筛选条件后，4 可能指向另一位用户。如何让一次点击准确作用在当前页面的目标上？两份规范用一条可解析的操作引用连接页面描述与业务执行。
 
@@ -42,6 +42,10 @@ flowchart LR
 
 编号 3 只负责在这一页找到保存操作。记录 ID 101 来自引用的固定参数。字段 name 来自页面声明，字段值来自调用者。服务端必须从还原后的页面判断 `user.save` 和 `id=101` 这一组合是否有效。
 
+## 同一页面的两个表单
+
+在订单实验台打开「新增订单 → 选择商品」，切换到「原始 MD」。搜索词属于 `:::form search`，商品数量属于 `:::form selection`。切回「AI 视图」，点搜索词时只会打开搜索表单。点击数量字段时会看到当前商品页的数量和「确认选择」。解释器和服务端都按提交目标检查范围，发送的 JSON 结构保持不变。
+
 ## 在本机运行
 
 建议使用 Node.js 22.19+ 或 24+。克隆仓库后，在根目录运行以下命令。
@@ -64,14 +68,14 @@ POST /ai/action 200 {"version":2,"view":"[页面上下文]","action":"lamp.toggl
 日志中的 `[页面上下文]` 是脱敏占位符。若要单独验证已发布的 npm 包，可在空目录中保存 [demo.mjs](demo.mjs)，再运行以下命令。
 
 ```sh
-npm install @linghao-ai/ai-gui@0.5.0 @linghao-ai/markdown-browser@0.1.0
+npm install @linghao-ai/ai-gui@0.6.0 @linghao-ai/markdown-browser@0.2.0
 node demo.mjs
 ```
 
 ## 版本与范围
 
-本目录是 AI-GUI 项目的公开草案。**v0.1** 标识文档版本，页面里的 **v3** 表示某份页面状态的版本。npm 包又各自独立版本化。当前参考组合为 [AI-GUI 0.5.0](https://www.npmjs.com/package/@linghao-ai/ai-gui/v/0.5.0) 与 [MarkdownBrowser 0.1.0](https://www.npmjs.com/package/@linghao-ai/markdown-browser/v/0.1.0)。
+本目录是 AI-GUI 项目的公开草案。**v0.2** 标识文档版本，页面里的 **v3** 表示某份页面状态的版本。npm 包又各自独立版本化。[AI-GUI 0.6.0](https://www.npmjs.com/package/@linghao-ai/ai-gui/v/0.6.0) 与 [MarkdownBrowser 0.2.0](https://www.npmjs.com/package/@linghao-ai/markdown-browser/v/0.2.0) 支持 v0.2 新增的 [form 容器](aiml.md#31-表单容器)，也支持没有容器的 v0.1 页面。
 
-基础交互覆盖一个页面、一次选择、一次提交和一份新页面。普通文本与操作标记使用 Markdown，传输使用 HTTP 与 JSON。参考实现的 MDX 模板、React 组件、模型工具、任务队列、操作日志、实验台同步、加密格式和业务数据存储不构成跨实现依赖。v0.1 尚未定义能力发现、协议版本协商、身份认证和全局防重放。
+基础交互覆盖一个页面、一次选择、一次提交和一份新页面。普通文本与操作标记使用 Markdown，传输使用 HTTP 与 JSON。参考实现的 MDX 模板、React 组件、模型工具、任务队列、操作日志、实验台同步、加密格式和业务数据存储不构成跨实现依赖。v0.2 尚未定义能力发现、协议版本协商、身份认证和全局防重放。
 
 **术语约定**　“必须”和“不得”表示互操作要求，“建议”表示默认实现选择，“可”表示扩展或可选行为。草案与参考实现的已知差异在[兼容性检查](conformance.md)中列出。

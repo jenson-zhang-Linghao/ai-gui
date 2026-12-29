@@ -2,7 +2,7 @@ import { optionReason, type OptionRestrictions } from '../components/availabilit
 import React, { useEffect, useState } from 'react'
 import type { FieldSchema, FieldType, FieldValue } from '../components/fields.js'
 
-type InputState = { name?: string; disabled?: boolean; readOnly?: boolean }
+type InputState = { form?: string; name?: string; disabled?: boolean; readOnly?: boolean }
 export type HumanFieldProps = InputState & OptionRestrictions & {
   field: FieldSchema
   value: string
@@ -14,7 +14,7 @@ export type HumanFieldRenderers = Partial<Record<FieldType, React.ComponentType<
 export type HumanActionProps = { buttonProps?: React.ButtonHTMLAttributes<HTMLButtonElement>; name: string; label: string; danger?: boolean; disabled?: boolean; busy?: boolean; execute: () => void }
 
 // Retain local keystrokes and IME composition until the server catches up.
-export function DraftInput({ name, label, value: current, required, description, maxLength = 40, setValue, disabled, readOnly }: InputState & {
+export function DraftInput({ name, form, label, value: current, required, description, maxLength = 40, setValue, disabled, readOnly }: InputState & {
   label: string; value: string; required?: boolean; description?: string; maxLength?: number
   setValue: (value: string) => void
 }) {
@@ -28,7 +28,7 @@ export function DraftInput({ name, label, value: current, required, description,
     setPending(n => n + 1)
     Promise.resolve(setValue(value)).finally(() => setPending(n => n - 1))
   }
-  return <input name={name} disabled={disabled} readOnly={readOnly} required={required} title={description} aria-label={label} placeholder={label} maxLength={maxLength} value={draft}
+  return <input name={name} form={form} disabled={disabled} readOnly={readOnly} required={required} title={description} aria-label={label} placeholder={label} maxLength={maxLength} value={draft}
     onCompositionStart={() => setTyping(true)}
     onCompositionEnd={e => { setTyping(false); update(e.currentTarget.value) }}
     onChange={e => typing ? setDraft(e.target.value) : update(e.target.value)} />
@@ -36,11 +36,11 @@ export function DraftInput({ name, label, value: current, required, description,
 
 // Allow intermediate editing states such as "-" and "1." without committing
 // them as an empty value. Commit a complete number on blur or Enter.
-function NumericInput({ name, field, value, setValue, disabled, readOnly }: HumanFieldProps) {
+function NumericInput({ name, form, field, value, setValue, disabled, readOnly }: HumanFieldProps) {
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
   if (field.type !== 'integer' && field.type !== 'number') return null
-  return <input name={name} disabled={disabled} readOnly={readOnly} aria-label={field.label} type="number" min={field.min} max={field.max}
+  return <input name={name} form={form} disabled={disabled} readOnly={readOnly} aria-label={field.label} type="number" min={field.min} max={field.max}
     step={field.type === 'integer' ? 1 : 'any'} required={field.required} value={draft}
     onChange={e => setDraft(e.currentTarget.value)}
     onKeyDown={e => {
@@ -55,7 +55,7 @@ function NumericInput({ name, field, value, setValue, disabled, readOnly }: Huma
 
 export function DefaultField(props: HumanFieldProps) {
   const { field, value, setValue } = props
-  const input = { name: props.name, 'aria-label': field.label, value, required: field.required, title: field.description }
+  const input = { name: props.name, form: props.form, 'aria-label': field.label, value, required: field.required, title: field.description }
   switch (field.type) {
     case 'boolean': case 'enum': {
       const options = field.type === 'boolean' ? ['true', 'false'] : field.options
@@ -69,6 +69,6 @@ export function DefaultField(props: HumanFieldProps) {
         onChange={e => { if (!e.currentTarget.validity.badInput) setValue(e.currentTarget.value) }}/>
     case 'integer': case 'number': return <NumericInput {...props}/>
     case 'text':
-      return <DraftInput disabled={props.disabled} readOnly={props.readOnly} {...field} name={props.name} value={value} setValue={setValue}/>
+      return <DraftInput disabled={props.disabled} readOnly={props.readOnly} {...field} form={props.form} name={props.name} value={value} setValue={setValue}/>
   }
 }

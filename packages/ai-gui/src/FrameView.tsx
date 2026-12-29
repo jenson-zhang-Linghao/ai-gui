@@ -63,14 +63,15 @@ function ViewMarkup({ view, send, hover, onHover }: Props) {
   }
   function commit(group: HTMLElement, action: number) {
     const inputs = group.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name^="fields."]:enabled')
-    const fields = Object.fromEntries(Array.from(inputs, el => [el.name.slice(7), el.value]))
+    const fields = Object.fromEntries(Array.from(inputs)
+      .filter(el => el.closest('[data-submit]') === group)
+      .map(el => [el.name.slice(7), el.value]))
     void submit({ fields, action })
   }
   function fill(target: EventTarget) {
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return
     const group = target.closest<HTMLElement>('[data-submit]')
     if (group && !target.closest('[data-live]')) {
-      group.dataset.edited = 'true'
       const button = group.querySelector<HTMLButtonElement>('button[data-commit][data-state="disabled"]')
       if (button) {
         // The submitted draft may now satisfy the button's server-side conditions.
@@ -105,8 +106,6 @@ function ViewMarkup({ view, send, hover, onHover }: Props) {
       const ref = control(button)?.dataset.ref
       const group = button.closest<HTMLElement>('[data-submit]')
       if (group && button.closest('[data-commit]')) commit(group, Number(ref))
-      else if (group?.hasAttribute('data-edited') && ref && button.value.startsWith('click('))
-        commit(group, Number(ref))
       else if (button.name === 'command') void submit(button.value)
       else if (ref) void submit('click(' + ref + ')')
     }}

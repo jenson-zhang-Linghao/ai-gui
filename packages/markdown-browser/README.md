@@ -34,9 +34,11 @@ console.log(saved.page.markdown)
 | `browser.markdown`、`browser.page` | 本地读取正文或只读页面信息，无网络请求 |
 | `await browser.click(4)` | 执行当前页的 click 链接 |
 | `await browser.submit(3, { name: '张三丰' })` | 提交指定表单，未修改的字段可省略 |
-| `await browser.submit({ query: '101' })` | 应用筛选或独立字段 |
+| `await browser.submit({ query: '101' })` | 应用无容器页面的独立筛选或字段 |
 | `await browser.back()` | 执行页面声明的 back() |
 | `await browser.execute({ action: 3, fields: { name: '张三丰' } })` | 给单工具 Agent 的入口，按当前链接类型分派。点击时只传 action |
+
+`:::form 名称` 与独占一行的 `:::` 定义表单。`browser.submit(编号, fields)` 只接受该编号所在表单的可写字段，搜索也一样。不同表单可以有同名字段。传入表单外字段或省略显式表单的编号会抛出 `InvalidSelection`，不会发出请求。`parseForms(browser.markdown)` 返回按行分组的标记，标记的 `form` 属性表明归属。`parseLine` 仅用于单行展示。
 
 操作返回 `{ ok, command, message, page }`。业务校验失败会返回 `ok: false` 和服务端回执。非法选择、并发调用抛出 `InvalidSelection`。网络错误、版本冲突和无效响应会抛异常，解释器不会自动重试写操作。
 

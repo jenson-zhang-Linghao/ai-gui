@@ -99,7 +99,7 @@ export function ordersPage(customers: readonly User[]) {
         }
         function picker(label: string, description: string, rows: ModalRow[], onSave: () => ReturnType<typeof edit>, disabled?: string) {
           return Dialog({
-            kind: 'form', title: label, target: draft.id, parent: title, description, fields: [], rows,
+            kind: 'form', formName: 'selection', title: label, target: draft.id, parent: title, description, fields: [], rows,
             submit: Button('确认选择', onSave, { disabled }), cancel: Button('取消', cancel),
           })
         }
@@ -109,6 +109,7 @@ export function ordersPage(customers: readonly User[]) {
           const rows: ModalRow[] = [{
             style: 'search', title: '', controls: [
               Input(goods ? '搜索商品或编号' : '搜索客户或 ID', sub.query, query => open({ ...sub, query, page: 1 }, '已筛选 ' + query), { name: 'query' }),
+              Button('搜索', () => open({ ...sub, page: 1 }, '已筛选 ' + sub.query), { id: 'picker.search', submit: true }),
             ],
           }]
           const start = (sub.page - 1) * 5

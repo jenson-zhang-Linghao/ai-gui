@@ -1,6 +1,6 @@
 import { assertWritable } from './components/availability.js'
 import { bindings, sameAction } from './core/identity.js'
-import { controlAction, visibleControls, type Page } from './components/index.js'
+import { controlAction, isSubmit, visibleControls, type Page } from './components/index.js'
 import { parseCommand, type Command } from './core/runtime.js'
 
 // Only the server can tell whether a queued keystroke still targets the same control.
@@ -40,11 +40,18 @@ export function formActions(page: Page, { fields, action }: Submission): Command
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) throw Error('需要 fields 对象')
   const controls = visibleControls(page)
   const actions: Command[] = []
-  if ('cancel' in page && action === page.cancel.ref) return [{ action: 'click', ref: page.cancel.ref }]
+  const button = controls.find(c => c.ref === action)
+  if (action !== undefined && (!button || controlAction(button) !== 'click')) throw Error('表单操作无效')
   const values = new Map(Object.entries(fields))
+  if (controls.some(c => c.form)) {
+    if (!button) throw Error('显式表单必须指定 submit 操作')
+    if (!isSubmit(page, button) && values.size) throw Error('click 不能附带表单字段')
+  } else if ('cancel' in page && button === page.cancel) {
+    return [{ action: 'click', ref: button.ref }]
+  }
   // Use declaration order, independent of JSON key order. Omitted fields keep their values.
   for (const control of controls) {
-    if (!control.name || !values.has(control.name) || controlAction(control) !== 'fill') continue
+    if (control.form !== button?.form || !control.name || !values.has(control.name) || controlAction(control) !== 'fill') continue
     const raw = values.get(control.name)
     values.delete(control.name)
     const type = control.field?.type ?? control.type
@@ -52,14 +59,12 @@ export function formActions(page: Page, { fields, action }: Submission): Command
     if (typeof raw !== 'string' && !(numeric && typeof raw === 'number' && Number.isFinite(raw)) &&
       !(type === 'boolean' && typeof raw === 'boolean')) throw Error('表单字段无效：' + control.name)
     const value = String(raw)
+    if (control.form) assertWritable(control)
     if (value === (control.value ?? '')) continue
     assertWritable(control, value)
     actions.push({ action: 'fill', ref: control.ref, value })
   }
   if (values.size) throw Error('表单字段无效：' + [...values.keys()].join('、'))
-  if (action !== undefined) {
-    if (typeof action !== 'number' || !controls.some(c => c.ref === action && controlAction(c) === 'click')) throw Error('表单操作无效')
-    actions.push({ action: 'click', ref: action })
-  }
+  if (button) actions.push({ action: 'click', ref: button.ref })
   return actions.length ? actions : [{ action: 'read' }]
 }

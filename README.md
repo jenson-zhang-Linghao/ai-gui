@@ -18,7 +18,7 @@ Agent 通过 HTTP 读写页面，无需启动 Chrome、解析 DOM 或操作屏�
 | **MarkdownBrowser 解释器** | 解析引用和字段，管理版本与上下文，组装 HTTP 请求 | [SDK 文档](packages/markdown-browser/README.md) · [无模型示例](docs/protocol/demo.mjs) |
 | **Agent 或脚本** | 阅读页面、选择目标、填写业务字段、核对结果 | [Pi Agent](examples/shared/adapters/pi-agent.ts) · [规则脚本](examples/agent.mjs) |
 
-项目将页面语言和服务端处理分别写成两份 **v0.1 协议草案**。借用 Web 的分工来理解，**[AIML](docs/protocol/aiml.md)** 像 HTML，描述页面内容、输入字段与链接。**[AISP](docs/protocol/aisp.md)** 像 JSP，规定服务端如何重建页面、处理提交并生成下一页。两者之间使用 HTTP 交换 Markdown 和 JSON。
+项目将页面语言和服务端处理分别写成两份 **v0.2 协议草案**。借用 Web 的分工来理解，**[AIML](docs/protocol/aiml.md)** 像 HTML，描述页面内容、输入字段与链接。**[AISP](docs/protocol/aisp.md)** 像 JSP，规定服务端如何重建页面、处理提交并生成下一页。两者之间使用 HTTP 交换 Markdown 和 JSON。
 
 ## 本地启动
 
@@ -59,8 +59,10 @@ npm run dev
 /users · v3 · view=ctx_edit
 
 用户 ID 101
+:::form edit
 [name:text] 姓名 = "张三" (必填)
 [保存][3]
+:::
 
 [3]: action:user.save?id=101 "submit"
 ```
@@ -72,8 +74,10 @@ npm run dev
 /users · v3
 
 用户 ID 101
+:::form edit
 [name:text] 姓名 = "张三" (必填)
 [保存](submit:3)
+:::
 ```
 
 **③ Agent 选择编号和字段，解释器发送 `POST /ai/action`**
@@ -89,6 +93,8 @@ npm run dev
 ```
 
 解释器从引用定义取得 `action` 和 `params`，从当前页取得 `version` 和 `view`。服务端恢复页面，核实操作确实指向用户 101，校验姓名，执行保存，再返回回执和新页面。下一步必须使用新页面的编号。
+
+在 AIML v0.2 中，`:::form edit` 到 `:::` 限定保存操作可提交的字段。打开「新增订单 → 选择商品」可以看到[同页双表单](docs/protocol/aiml.md#31-表单容器)。搜索和确认数量分别提交，解释器和服务端都会拒绝跨表字段。请求无需额外的 `form` 参数。
 
 [逐条查看 HTTP 报文](docs/protocol/example.md) · [阅读解释器规则](docs/protocol/aiml.md) · [了解服务端执行流程](docs/protocol/aisp.md) · [验证兼容性](docs/protocol/conformance.md)
 

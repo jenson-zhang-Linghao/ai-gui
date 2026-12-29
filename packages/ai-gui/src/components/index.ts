@@ -1,11 +1,13 @@
 import { isAvailable, optionReason, type Availability, type FieldAvailability, type OptionRestrictions } from './availability.js'
 import { bindField, checkName, type ActionDefinition, type FieldDefinition, type FieldSchema } from './fields.js'
-import { Page as PageNode, Section, Row, Text, Badge, checkData, lookup, treeBindings,
+import { Page as PageNode, Form, Section, Row, Text, Badge, checkData, lookup, treeBindings,
   type TreeView, type Components, type CustomNode, type ComponentProps } from './tree.js'
 
 // Both server renderers share these controls. Handlers remain in the runtime.
 export type Control = FieldAvailability & OptionRestrictions & {
   ref: number
+  form?: string
+  submit?: boolean
   /** Stable business identity for controls whose label and position can be reused. */
   id?: string
   name?: string
@@ -60,6 +62,7 @@ export type DialogView = {
   kind: 'form' | 'confirm' | 'detail'
   title: string
   description: string
+  formName?: string
   target?: number
   fields: Control[]
   rows?: ModalRow[]
@@ -111,9 +114,9 @@ export function createComponents<S>(definitions: Components = []) {
       readOnly: def.readOnly, busy: def.busy, disabled: def.disabled,
       disabledOptions: def.type === 'enum' ? def.disabledOptions : undefined }, apply)
   }
-  function Action({ name, label, danger, batchBoundary, disabled, busy, onExecute }: ActionDefinition<S>) {
+  function Action({ name, label, danger, submit, batchBoundary, disabled, busy, onExecute }: ActionDefinition<S>) {
     checkName(name)
-    return register({ type: 'action', operation: name, id: name, label, danger, batchBoundary, disabled, busy }, () => onExecute())
+    return register({ type: 'action', operation: name, id: name, label, danger, submit, batchBoundary, disabled, busy }, () => onExecute())
   }
   function Input(label: string, value: string, onChange: Effect<S>, options: FieldAvailability & { required?: boolean; name?: string; id?: string } = {}) {
     return register({ type: 'text', label, value, ...options }, onChange)
@@ -128,7 +131,7 @@ export function createComponents<S>(definitions: Components = []) {
   function Select(label: string, value: string, options: string[], onChange: Effect<S>, props: FieldAvailability & OptionRestrictions & { name?: string; id?: string } = {}) {
     return register({ type: 'select', ...props, label, value, options }, onChange)
   }
-  function Button(label: string, onClick: () => Result<S>, options: boolean | Availability & { id?: string; danger?: boolean; batchBoundary?: boolean } = false) {
+  function Button(label: string, onClick: () => Result<S>, options: boolean | Availability & { id?: string; danger?: boolean; submit?: boolean; batchBoundary?: boolean } = false) {
     return register({ type: 'button', label, ...(typeof options === 'boolean' ? { danger: options } : options) }, onClick)
   }
   function Custom(name: string, props: ComponentProps, onAction?: Effect<S>): CustomNode {
@@ -165,7 +168,7 @@ export function createComponents<S>(definitions: Components = []) {
       next: current < pages ? Button('下一页', () => onPage(current + 1)) : undefined,
     }
   }
-  return { components: { Page: PageNode, Section, Row, Text, Badge, Field, Action, Custom, Input, Quantity, Select, Button, Dialog, Table }, controls, handlers }
+  return { components: { Page: PageNode, Form, Section, Row, Text, Badge, Field, Action, Custom, Input, Quantity, Select, Button, Dialog, Table }, controls, handlers }
 }
 
 export function visibleControls(view: View) {
@@ -188,7 +191,31 @@ export function availableControls(view: View) {
 }
 
 export function isSubmit(page: Page, c: Control) {
-  return page.kind !== 'confirm' && controlAction(c) === 'click' &&
-    ((page.kind === 'form' && page.submit === c) || !!c.batchBoundary) &&
-    visibleControls(page).some(item => controlAction(item) === 'fill')
+  if (page.kind === 'confirm' || controlAction(c) !== 'click') return false
+  if (c.submit !== undefined) return c.submit
+  const implicit = (page.kind === 'form' && page.submit === c) || c.batchBoundary
+  return !!implicit && visibleControls(page).some(item => controlAction(item) === 'fill')
+}
+
+// Resolve ownership from the rendered server components, before parsing any request.
+export function bindForms(page: Page, controls: Control[]) {
+  if (page.kind === 'tree') {
+    for (const { control, form } of treeBindings(page)) if (form) control.form = form
+  } else if (page.kind === 'form' && isSubmit(page, page.submit)) {
+    const name = page.formName ?? 'edit'
+    for (const c of controls) c.form = name
+    const first = page.rows?.[0]
+    if (first?.style === 'search' && first.controls?.some(c => c.submit)) {
+      if (name === 'search') throw Error('表单名称重复：search')
+      for (const c of first.controls) c.form = 'search'
+    }
+  } else if (page.kind === 'list' && page.toolbar.some(c => isSubmit(page, c))) {
+    for (const c of page.toolbar) c.form = 'toolbar'
+  }
+  if (!controls.some(c => c.form)) return
+  const submits = new Set(controls.filter(c => isSubmit(page, c)).map(c => c.form))
+  for (const c of controls) {
+    if (!c.form && (controlAction(c) === 'fill' || isSubmit(page, c))) throw Error('字段和 submit 操作必须位于表单内')
+    if (c.form && !submits.has(c.form)) throw Error('表单缺少 submit 操作：' + c.form)
+  }
 }

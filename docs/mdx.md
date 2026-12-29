@@ -48,6 +48,7 @@ MDX 是服务端模板。模板输出的字段与操作遵循 [AIML](protocol/ai
 - 首行为 `# {props.title}`，下一块为 `<Location />`。结果前两行标明页面、路径和版本，决定能否复用增量基线。各组件按独立块书写，块间空一行。
 - 可用参数有 `props.page`、`props.title`、`props.version`。表达式可以读页面状态。业务动作由 TS 处理，模板保持纯函数，避免读取时间、随机数、DOM、环境变量及密钥。只编译可信开发者的模板。
 - 每个可见字段和操作只出现一次。字段使用 `[name:text]`、`[role:select]` 等标记，禁止修改的字段带 `:locked`。操作使用 `[取消](click:4)` 或 `[保存](submit:3)`，框架自动附加状态和原因。编号来自当前页面，切页和筛选后可能变化。禁止手写操作编号。对外部输入使用内置组件或 `escapeData` 转义，避免文本中的方括号被误当成操作。
+- `<Tree />` 将页面组件树里的 `Form({ name, children })` 渲染为 `:::form 名称` 到 `:::`。带提交字段的 `<Dialog />` 与工具栏也会生成边界。不要在 MDX 中手写或移动边界，服务端会核对字段和链接的表单归属。
 - 弹窗打开后仅显示顶层操作。组件在不适用的状态自动隐藏。表单可使用 `<Dialog />`，也可以按 [新增订单](../examples/commerce/pages/orders-new.ai.mdx) 的方式拆成描述、字段、明细和动作。两种写法同一状态只用一套。
 - 在应用自己的 `defineRoutes` 中声明路径、标题、描述和可选模板，再把页面处理函数注册到 `defineApp` 的 `pages`。参考[任务路由](../examples/tasks/routes.ts)和[任务应用](../examples/tasks/app.ts)。未指定模板时使用[通用模板](../packages/ai-gui/src/mdx/default.ai.mdx)。订单示例的源码查看器使用路径去掉首个斜杠、其余斜杠换成短横线的文件名。
 - 语义字段保留原始值，补充说明由 `defineRoutes` 的 `aiFields` 配置格式化，未配置时使用内置格式。业务名、类型、标签与日期范围等约束由框架附加，模板无需知道 React 使用何种输入控件。参考[语义字段接入指南](framework.md#语义字段与渲染解耦)。

@@ -76,7 +76,7 @@ export function createSession<S>(app: Application<S>, options: SessionOptions = 
           const controls = visibleControls(view.page)
           const button = controls.find(c => c.ref === cmd.ref)
           if (button && isSubmit(view.page, button) && !button.disabled && !button.busy) {
-            const missing = controls.find(c => (c.required || c.field?.required) && !c.value?.trim() && !c.disabled && !c.busy)
+            const missing = controls.find(c => c.form === button.form && (c.required || c.field?.required) && !c.value?.trim() && !c.disabled && !c.busy)
             if (missing) throw Error(missing.label + '为必填项')
           }
         }
@@ -199,7 +199,7 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
     const document = () => referenceMarkdown(snapshot.page, snapshot.markdown, view())
     function html() {
       const rendered = options.html ? session.html : fallback!(snapshot.page, snapshot.version)
-      return rendered.replace(/<form\b[^>]*>/, form => form + '<input type="hidden" name="view" value="' + view() + '"/>')
+      return rendered.replace(/<form\b[^>]*>/g, form => form + '<input type="hidden" name="view" value="' + view() + '"/>')
     }
     const sendHtml = (status = 200, message = '', native = false) => {
       const body = native ? documentHtml(snapshot.page, html(), message) : html()
@@ -257,6 +257,7 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
           res.end('失败 · 页面已变化，请重新读取后操作\n\n' + document())
         }
         if (data.version !== snapshot.version || (data.view !== undefined && data.view !== view())) return stale()
+        if (data.form !== undefined) return json({ error: '表单范围由提交操作决定，请勿传入 form' }, 400)
         if (data.action !== undefined) {
           if (data.command !== undefined || data.actions !== undefined || typeof data.action !== 'string')
             return json({ error: '请按 Markdown 引用提交业务动作' }, 400)
@@ -298,7 +299,9 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
       const request = new AbortController()
       res.once('close', () => request.abort())
       if (res.destroyed) request.abort()
-      const result = batch ? await executeBatch(session, data.version, data.actions, source, request.signal)
+      const result = batch ? await executeBatch({
+        snapshot, execute: session.execute, requireFormSubmission: path === '/ai/action',
+      }, data.version, data.actions, source, request.signal)
         : await session.execute(form ? { fields: data.fields === undefined ? {} : data.fields, action: data.action } : data.command,
           data.version, source, request.signal)
       const { status, message } = result

@@ -18,13 +18,14 @@ type Theme = {
 
 type Send = (command: string) => void | Promise<void>
 const click = (c: Control) => 'click(' + c.ref + ')'
-const submit = (command: string) => ({ name: 'command', value: command, type: 'submit' as const })
-const fieldName = (c: Control) => 'fields.' + c.name
+export const formId = (name?: string) => name && 'gui-form-' + name
+const submit = (command: string, form?: string) => ({ form: formId(form), name: 'command', value: command, type: 'submit' as const })
+const fieldName = (c: Control) => c.form && c.readOnly ? undefined : 'fields.' + c.name
 const fill = (c: Control, value: string) => 'fill(' + c.ref + ', ' + JSON.stringify(value) + ')'
 
 function inputState(c: Control) {
   const state = controlState(c)
-  return { disabled: state === 'disabled' || state === 'busy', readOnly: state === 'readOnly' }
+  return { form: formId(c.form), disabled: state === 'disabled' || state === 'busy', readOnly: state === 'readOnly' }
 }
 
 function Hint({ control }: { control: Control }) {
@@ -48,7 +49,7 @@ function Field({ c, send, theme }: { c: Control; send: Send; theme: Theme }) {
 
 function LegacyField({ c, send }: { c: Control; send: Send }) {
   if (c.options) return <div className="select">
-    <select name={fieldName(c)} disabled={!isAvailable(c)} aria-label={c.label} value={c.value} onChange={e => send(fill(c, e.target.value))}>
+    <select name={fieldName(c)} form={formId(c.form)} disabled={!isAvailable(c)} aria-label={c.label} value={c.value} onChange={e => send(fill(c, e.target.value))}>
       {c.options.map(o => <option value={o} key={o} disabled={!!optionReason(c, o)} title={optionReason(c, o)}>{o === '全部' ? '全部' + c.label : o}</option>)}
     </select><ChevronDown size={14}/>
   </div>
@@ -73,12 +74,12 @@ function View({ page, server, send = () => {}, hover, onHover, theme }: HumanPro
       ...(hint ? { title: hint, 'aria-description': hint, 'data-state': state,
       'aria-busy': state === 'busy' || undefined, 'aria-disabled': state !== 'readOnly' || undefined,
       ...(controlAction(c) === 'click' && { disabled: true }) } : {}),
-      ...(server && controlAction(c) === 'click' ? submit(click(c)) : {}),
+      ...(server && controlAction(c) === 'click' ? submit(click(c), isSubmit(page, c) ? c.form : undefined) : {}),
       'data-ref': c.ref, 'data-linked': hover === c.ref || undefined,
       onMouseEnter: () => onHover?.(c.ref), onMouseLeave: () => onHover?.() }
   }
-  if (page.kind === 'tree') return <div className="gui-tree" data-path={page.path} data-submit={visibleControls(page).find(c => isSubmit(page, c))?.ref}>
-    <Nodes nodes={page.children} theme={theme} send={send} link={link}/>
+  if (page.kind === 'tree') return <div className="gui-tree" data-path={page.path} data-submit={visibleControls(page).find(c => !c.form && isSubmit(page, c))?.ref}>
+    <Nodes page={page} nodes={page.children} theme={theme} send={send} link={link}/>
   </div>
   if (page.kind === 'menu') return <div className="feature-menu">
     {page.navigation.map(item => {
@@ -188,10 +189,10 @@ function Stepper({ c, name, send }: { c: Control; name: string; send: Send }) {
   </div>
 }
 
-function Nodes({ nodes, theme, send, link }: {
-  nodes: ComponentNode[]; theme: Theme; send: Send; link: Link
+function Nodes({ page, nodes, theme, send, link }: {
+  page: Page; nodes: ComponentNode[]; theme: Theme; send: Send; link: Link
 }) {
-  const children = (nodes: ComponentNode[]) => <Nodes nodes={nodes} theme={theme} send={send} link={link}/>
+  const children = (nodes: ComponentNode[]) => <Nodes page={page} nodes={nodes} theme={theme} send={send} link={link}/>
   return <>{nodes.map((node, index) => {
     if ('ref' in node) {
       const key = node.type + ':' + (node.field?.type ?? '') + ':' + (node.id ?? node.ref)
@@ -202,7 +203,7 @@ function Nodes({ nodes, theme, send, link }: {
         const Render = theme.actions[node.operation]
         const blocked = !isAvailable(node)
         return <fieldset className="gui-blocked" key={key} {...link(node)} disabled={blocked}>
-          <Render buttonProps={submit(click(node))} name={node.operation} label={node.label} disabled={blocked} busy={!!node.busy}
+          <Render buttonProps={submit(click(node), isSubmit(page, node) ? node.form : undefined)} name={node.operation} label={node.label} disabled={blocked} busy={!!node.busy}
             danger={node.danger} execute={() => { if (!blocked) send(click(node)) }}/>
           <Hint control={node}/>
         </fieldset>
@@ -218,6 +219,10 @@ function Nodes({ nodes, theme, send, link }: {
       return <label key={key} {...link(node)}>{node.label}<Field theme={theme} c={node} send={send}/><Hint control={node}/></label>
     }
     switch (node.kind) {
+      case 'form':
+        return <div key={'form:' + node.name} data-submit={visibleControls(page).find(c => c.form === node.name && isSubmit(page, c))?.ref}>
+          {children(node.children)}
+        </div>
       case 'section':
         return <section key={'section:' + (node.id ?? index)}><h3>{node.title}</h3>{children(node.children)}</section>
       case 'row':
@@ -234,7 +239,8 @@ function Nodes({ nodes, theme, send, link }: {
         return <fieldset className="gui-custom gui-blocked" key={node.name + ':' + (node.props.id ?? index)}
           {...c && link(c)} disabled={blocked}>
           <Render {...node.props}
-            inputName={c && fieldName(c)} buttonProps={c && c.type === 'button' ? submit(click(c)) : undefined}
+            inputName={c && fieldName(c)} form={formId(c?.form)}
+            buttonProps={c && c.type === 'button' ? submit(click(c), isSubmit(page, c) ? c.form : undefined) : undefined}
             click={() => { if (!blocked && c?.type === 'button') send(click(c)) }}
             fill={value => { if (!blocked && c?.type === 'text') send(fill(c, value)) }}/>
           {c && <Hint control={c}/>}
@@ -290,7 +296,8 @@ function RowDialog({ page, send, link, theme }: { theme: Theme; page: DialogPage
             </button>
           }
           const qty = controls.find(c => c.type === 'quantity')
-          return <div className={'dialog-row ' + (row.style || '') + (row.selected ? ' selected' : '')} key={i}>
+          const action = controls.find(c => c.submit)
+          return <div data-submit={action?.ref} className={'dialog-row ' + (row.style || '') + (row.selected ? ' selected' : '')} key={i}>
             {ItemIcon && row.style === 'item' && <>
               <button className="dialog-check" aria-label={'选择' + row.title} aria-pressed={!!row.selected}
                 {...qty && submit(fill(qty, row.selected ? '0' : '1'))} disabled={!qty || !isAvailable(qty)} onClick={() => qty && send(fill(qty, row.selected ? '0' : '1'))}>
@@ -301,7 +308,7 @@ function RowDialog({ page, send, link, theme }: { theme: Theme; page: DialogPage
             {(row.title || row.detail) && caption}
             {controls.map(c => {
               if (c.type === 'quantity') return <div key={c.id ?? c.ref} {...link(c)}><Stepper c={c} name={row.title} send={send}/></div>
-              if (c.field || c.type === 'text' || c.type === 'select') return <label key={c.id ?? c.ref} data-live={row.style === 'search' || undefined} {...link(c)}>
+              if (c.field || c.type === 'text' || c.type === 'select') return <label key={c.id ?? c.ref} data-live={row.style === 'search' && !action || undefined} {...link(c)}>
                 {row.style === 'search' ? <Search size={15}/> : c.label}<Field theme={theme} c={c} send={send}/>
               </label>
               const remove = c.label === '移除'

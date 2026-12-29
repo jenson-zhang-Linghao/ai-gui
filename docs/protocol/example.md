@@ -55,21 +55,25 @@ X-Page-Version: 2
 # 编辑用户
 /users · v2 · view=ctx_edit
 
+:::form edit
 [name:text] 姓名 = "张三" (必填)
 [保存][3]  [取消][4]
+:::
 
 [3]: action:user.save?id=101 "submit"
 [4]: action:user.cancel?id=101 "click"
 ```
 
-现在 4 已改为取消。解释器替换上一页的全部引用，向 Agent 展示新正文。
+`:::form edit` 和 `:::` 限定保存操作的字段范围。现在 4 已改为取消。解释器替换上一页的全部引用，向 Agent 展示新正文。
 
 ```md
 # 编辑用户
 /users · v2
 
+:::form edit
 [name:text] 姓名 = "张三" (必填)
 [保存](submit:3)  [取消](click:4)
+:::
 ```
 
 ## 3. 校验失败
@@ -94,8 +98,10 @@ X-Page-Version: 2
 # 编辑用户
 /users · v2 · view=ctx_retry
 
+:::form edit
 [name:text] 姓名 = "张三" (必填)
 [保存][3]  [取消][4]
+:::
 
 [3]: action:user.save?id=101 "submit"
 [4]: action:user.cancel?id=101 "click"
@@ -103,7 +109,7 @@ X-Page-Version: 2
 
 ## 4. 修正并保存
 
-Agent 选择 `submit(3, { name: "张三丰" })`。版本仍为 2，解释器使用最新响应中的 `ctx_retry`。输入和保存一次发送。
+Agent 选择 `submit(3, { name: "张三丰" })`。版本仍为 2，解释器使用最新响应中的 `ctx_retry`。输入和保存一次发送。提交的字段来自 `edit`，请求不携带表单名。
 
 ```http
 POST /ai/action HTTP/1.1

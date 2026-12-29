@@ -12,7 +12,8 @@ export type ComponentProps = FieldAvailability & {
 }
 export type HumanComponentProps = ComponentProps & {
   inputName?: string
-  buttonProps?: { type: 'submit'; name: string; value: string }
+  form?: string
+  buttonProps?: { type: 'submit'; form?: string; name: string; value: string }
   click: () => void
   fill: (value: string) => void
 }
@@ -62,10 +63,11 @@ export function checkData(value: unknown, parents = new Set<object>()) {
   parents.delete(value)
 }
 
+export type FormNode = { kind: 'form'; name: string; children: ComponentNode[] }
 export type SectionNode = { kind: 'section'; title: string; id?: string; children: ComponentNode[] }
 export type RowNode = { kind: 'row'; title?: string; rowId?: number; aliases?: string[]; children: ComponentNode[] }
 export type CustomNode = { kind: 'custom'; name: string; props: ComponentProps; control?: Control }
-export type ComponentNode = Control | SectionNode | RowNode | CustomNode
+export type ComponentNode = Control | FormNode | SectionNode | RowNode | CustomNode
   | { kind: 'text'; text: string }
   | { kind: 'badge'; text: string; tone: 'blue' | 'orange' | 'purple' | 'green' | 'gray' }
 export type TreeView = {
@@ -77,6 +79,7 @@ export type TreeView = {
 }
 
 export function Page(props: Omit<TreeView, 'kind'>): TreeView { return { ...props, kind: 'tree' } }
+export function Form(props: Omit<FormNode, 'kind'>): FormNode { return { ...props, kind: 'form' } }
 export function Section(props: Omit<SectionNode, 'kind'>): SectionNode { return { ...props, kind: 'section' } }
 export function Row(props: Omit<RowNode, 'kind'>): RowNode { return { ...props, kind: 'row' } }
 export function Text(text: string): ComponentNode { return { kind: 'text', text } }
@@ -85,25 +88,34 @@ export function Badge(text: string, tone: Extract<ComponentNode, { kind: 'badge'
 }
 
 type Path = [string, string | number | undefined][]
-type TreeBinding = { control: Control; path: Path; row?: RowNode }
+type TreeBinding = { control: Control; path: Path; form?: string; row?: RowNode }
 
 // Derive both action order and identity from the visible tree. Group names and
 // stable row IDs survive insertion of unrelated siblings.
 export function treeBindings(view: TreeView) {
   const result: TreeBinding[] = []
   const parents = new Set<ComponentNode>()
-  function walk(children: ComponentNode[], path: Path, row?: RowNode) {
+  const names = new Set<string>()
+  function walk(children: ComponentNode[], path: Path, row?: RowNode, form?: string) {
     for (const node of children) {
       if ('children' in node) {
         if (parents.has(node)) throw Error('组件树中存在循环引用')
         parents.add(node)
-        const id = node.kind === 'section' ? node.id ?? node.title : node.rowId ?? node.title
-        walk(node.children, [...path, [node.kind, id]], node.kind === 'row' ? node : row)
+        if (node.kind === 'form') {
+          if (form) throw Error('表单不能嵌套')
+          if (row) throw Error('请将 Row 放在 Form 内')
+          if (!/^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(node.name)) throw Error('表单名称无效')
+          if (names.has(node.name)) throw Error('表单名称重复：' + node.name)
+          names.add(node.name)
+          if (!node.children.length) throw Error('表单不能为空')
+        }
+        const id = node.kind === 'form' ? node.name : node.kind === 'section' ? node.id ?? node.title : node.rowId ?? node.title
+        walk(node.children, [...path, [node.kind, id]], node.kind === 'row' ? node : row, node.kind === 'form' ? node.name : form)
         parents.delete(node)
       } else if ('ref' in node) {
-        result.push({ control: node, path, row })
+        result.push({ control: node, path, row, form })
       } else if (node.kind === 'custom' && node.control) {
-        result.push({ control: node.control, path: [...path, ['custom', node.name]], row })
+        result.push({ control: node.control, path: [...path, ['custom', node.name]], row, form })
       }
     }
   }

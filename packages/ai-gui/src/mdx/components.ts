@@ -5,7 +5,7 @@ import { controlAction, isSubmit, isDialog, type Cell, type Control, type Page }
 
 // Keep user-entered values from introducing Markdown operations.
 export function escapeData(text: string) {
-  return text.replace(/[\[\]<>\r\n\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+  return text.replace(/^(\s*):::/, '$1\\u003a::').replace(/[\[\]<>\r\n\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
 }
 
 // A missing component occupies a whole MDX block. Remove its separator too.
@@ -82,12 +82,17 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
     return page.navigation.map(item => '- ' + control(item) + ' ' + item.path + '\n  ' + escapeData(item.description)).join('\n\n') + '\n'
   }
 
+  function form(name: string, content: string) {
+    return ':::form ' + name + '\n' + content + '\n:::'
+  }
+
   function Tree() {
     if (page.kind !== 'tree') return absent
     function render(node: ComponentNode, depth: number): string {
       if ('ref' in node) return control(node)
       switch (node.kind) {
         case 'text': case 'badge': return escapeData(node.text)
+        case 'form': return form(node.name, node.children.map(child => render(child, depth)).join('\n'))
         case 'section': {
           const heading = '#'.repeat(Math.min(depth, 6)) + ' ' + escapeData(node.title)
           return [heading, ...node.children.map(child => render(child, depth + 1))].join('\n')
@@ -107,7 +112,8 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
 
   function Filters({ title = '筛选与操作' } = {}) {
     if (!list?.toolbar.length) return absent
-    return ['## ' + title, ...list.toolbar.map(control), ''].join('\n')
+    const content = list.toolbar.map(control).join('\n')
+    return ['## ' + title, list.toolbar[0].form ? form(list.toolbar[0].form, content) : content, ''].join('\n')
   }
 
   function Summary({ note = '' } = {}) {
@@ -143,13 +149,24 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
     return dialog ? escapeData(dialog.description) + '\n' : absent
   }
 
+  // Fields, Items and Actions can be placed separately by an MDX template.
+  const owner = dialog?.submit.form
+  const search = dialog?.rows?.[0]
+  const searchControls = search?.style === 'search' && search.controls?.[0]?.form !== owner ? search.controls : undefined
+  const items = searchControls ? dialog?.rows?.slice(1) : dialog?.rows
+  function openForm() {
+    if (!owner) return ''
+    const prefix = searchControls ? form('search', searchControls.map(control).join('  ')) + '\n' : ''
+    return prefix + ':::form ' + owner + '\n'
+  }
+
   function Fields() {
-    return dialog?.fields.length ? dialog.fields.map(control).join('\n') : absent
+    return dialog?.fields.length ? openForm() + dialog.fields.map(control).join('\n') : absent
   }
 
   function Items() {
-    if (!dialog?.rows) return absent
-    return rows(dialog.rows.map(entry => {
+    if (!items?.length) return absent
+    return (dialog?.fields.length ? '' : openForm()) + rows(items.map(entry => {
       const name = [entry.selected ? '已选' : '', escapeData(entry.title)].filter(Boolean).join(' ')
       const actions = (entry.controls ?? []).map(control)
       const text = [name, escapeData(entry.detail || ''), ...actions].filter(Boolean).join(' ')
@@ -159,7 +176,9 @@ export function createMarkdownComponents(page: Page, version: number, base?: str
   }
 
   function Actions() {
-    return dialog ? control(dialog.submit) + '  ' + control(dialog.cancel) : absent
+    if (!dialog) return absent
+    const prefix = dialog.fields.length || items?.length ? '' : openForm()
+    return prefix + control(dialog.submit) + '  ' + control(dialog.cancel) + (owner ? '\n:::' : '')
   }
 
   function Dialog() {

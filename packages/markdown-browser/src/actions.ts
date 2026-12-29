@@ -1,4 +1,4 @@
-import { parseLine, parseReferences, resolveReference, type FormRequest, type MarkdownLink, type PageRequest } from './protocol.js'
+import { parseForms, parseReferences, resolveReference, type FormRequest, type MarkdownLink, type PageRequest } from './protocol.js'
 
 export type Selection = { action?: number | 'back'; fields?: FormRequest['fields'] }
 export type Document = ReturnType<typeof parsePage>
@@ -12,12 +12,12 @@ export function parsePage(raw: string, version: number) {
     throw Error('Markdown 页面版本无效')
   if (Number(v[1]) !== version) throw Error('页面已变化，请重新读取后操作')
   if (location.includes(' · view=')) throw Error('Markdown 页面上下文格式错误')
-  const tokens = lines.flatMap(parseLine)
+  const tokens = parseForms(markdown).flat()
   const links = tokens.filter((t): t is MarkdownLink => t.kind !== 'field')
   if (links.length !== refs.size || links.some(link => refs.get(link.ref)?.kind !== link.kind))
     throw Error('Markdown 中存在未定义的操作')
   const fields = tokens.filter(t => t.kind === 'field')
-  if (new Set(links.map(t => t.ref)).size !== links.length || new Set(fields.map(t => t.name)).size !== fields.length)
+  if (new Set(links.map(t => t.ref)).size !== links.length)
     throw Error('Markdown 中存在重复的操作或字段')
   const match = / · 核对（确认=(\d+)，返回=(\d+)）$/.exec(location)
   const review = match ? { submit: Number(match[1]), back: Number(match[2]) } : undefined
@@ -52,7 +52,9 @@ function encode(doc: Document, { action, fields }: Selection, kind?: MarkdownLin
   }
   if (!link && !names.length) throw new InvalidSelection('请指定操作或填写业务字段')
   for (const name of names) {
-    const field = doc.fields.find(t => t.name === name && !t.blocked)
+    const field = doc.fields.find(t => t.form === link?.form && t.name === name && !t.blocked)
+    if (!field && doc.fields.some(t => t.name === name && t.form !== link?.form))
+      throw new InvalidSelection('字段 ' + name + ' 不属于当前表单，请使用所属表单的 submit 编号')
     if (!field) throw new InvalidSelection('当前 Markdown 中没有可填写的字段 ' + name)
     if (!link && doc.links.some(t => t.kind === 'submit') && field.type !== 'search')
       throw new InvalidSelection('请将所有修改与当前表单的 submit 编号一起提交')

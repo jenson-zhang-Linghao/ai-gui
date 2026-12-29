@@ -1,11 +1,12 @@
 import { parseLine } from '../protocol.js'
 import { assertAvailable } from '../components/availability.js'
 import { bindings, sameAction, inScope } from './identity.js'
-import { controlAction, type Control } from '../components/index.js'
+import { controlAction, isSubmit, type Control } from '../components/index.js'
 import type { Snapshot } from '../model.js'
 
 export type Action = number | string | [number | string, number | string]
 export type Session = {
+  requireFormSubmission?: boolean
   snapshot: Snapshot
   execute: (command: string, version: number, source: string, signal?: AbortSignal) => Promise<{ status: number; message: string }>
 }
@@ -86,6 +87,8 @@ export async function executeBatch(session: Session, version: number, actions: A
       if (fill !== (controlAction(c) === 'fill')) return stop(400, fill
         ? c.label + '需要点击，请直接使用编号'
         : c.label + '需要填值，格式为 [' + c.ref + ',"值"]')
+      if (session.requireFormSubmission && c.form && (fill || isSubmit(page, c)))
+        return stop(400, '请使用当前表单的 submit 操作一次提交字段')
       if (!fill && c.batchBoundary) boundary = true
       if (boundary && receipts.length && !allowNumbers) return stop(200, '已进入新表单，请核对后单独提交')
       command = fill ? 'fill(' + c.ref + ', ' + JSON.stringify(String(action[1])) + ')' : 'click(' + c.ref + ')'

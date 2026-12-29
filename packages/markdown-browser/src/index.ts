@@ -2,7 +2,7 @@ import { InvalidSelection, parsePage, prepare, type Document, type Selection } f
 import type { FormRequest, MarkdownLink } from './protocol.js'
 
 export { InvalidSelection, prepareAction, type Selection } from './actions.js'
-export { parseLine } from './protocol.js'
+export { parseLine, parseForms } from './protocol.js'
 
 export type MarkdownPage = Document['page']
 export type Fields = FormRequest['fields']
