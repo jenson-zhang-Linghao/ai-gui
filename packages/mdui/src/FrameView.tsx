@@ -1,5 +1,5 @@
 import type { PageRequest } from './protocol.js'
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPageActions, observeView } from './browser-session.js'
 import type { PageView } from './presentation.js'
 
@@ -134,7 +134,7 @@ function ViewMarkup({ view, send, hover, onHover }: Props) {
 }
 
 // Only a mounted human view subscribes to HTML, including in single-page mode.
-export function ServerView({ view, ...props }: Omit<Props, 'view'> & { view?: PageView }) {
+export function ServerView({ view, fetch: request, ...props }: Omit<Props, 'view'> & { view?: PageView; fetch?: typeof fetch }) {
   const [live, setLive] = useState<PageView>()
   const [offline, setOffline] = useState(false)
   useEffect(() => {
@@ -142,24 +142,24 @@ export function ServerView({ view, ...props }: Omit<Props, 'view'> & { view?: Pa
     return observeView('view-events', data => {
       setLive(data)
       setOffline(false)
-    }, () => setOffline(true))
-  }, [view])
+    }, () => setOffline(true), request)
+  }, [view, request])
   const current = view ?? live
   if (!view && offline) return <p className="empty">正在重新连接业务页面…</p>
   if (!current) return <p className="empty">正在加载业务页面…</p>
   return <ViewMarkup view={current} {...props}/>
 }
 
-export function FrameView() {
+export function FrameView({ fetch: request }: { fetch?: typeof fetch } = {}) {
   const [message, setMessage] = useState('')
-  const [actions] = useState(createPageActions)
+  const actions = useMemo(() => createPageActions(request), [request])
   async function send(command: PageRequest, source: string, version: number) {
     setMessage('')
     try { await actions.send(command, { version }, source) }
     catch (error) { setMessage((error as Error).message) }
   }
   return <main className="iframe-document">
-    <ServerView send={send}/>
+    <ServerView send={send} fetch={request}/>
     {message && <div className="toast" role="status">{message}</div>}
   </main>
 }

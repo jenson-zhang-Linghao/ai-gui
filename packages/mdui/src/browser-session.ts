@@ -15,7 +15,7 @@ export function acceptView(value: string, expected: string | undefined) {
 }
 
 export function observeView<K extends 'events' | 'view-events'>(path: K,
-  receive: (data: K extends 'events' ? LabSnapshot : PageView) => void, offline: () => void) {
+  receive: (data: K extends 'events' ? LabSnapshot : PageView) => void, offline: () => void, request: typeof fetch = globalThis.fetch) {
   let pending: AbortController | undefined
   let retry: number | undefined
   async function update() {
@@ -24,7 +24,7 @@ export function observeView<K extends 'events' | 'view-events'>(path: K,
     const { signal } = pending = new AbortController()
     const view = currentView()
     try {
-      const response = await fetch('/ai/' + path, { method: 'POST', signal,
+      const response = await request('/ai/' + path, { method: 'POST', signal,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ view }) })
       if (signal.aborted || currentView() !== view) return
       if (response.status === 409 && view) {
@@ -64,15 +64,15 @@ type DownloadReply = Reply & { download: File; html?: never; markdown?: never }
 type HtmlReply = Reply & { html: string; markdown?: never }
 type ResponseData = MarkdownReply | HtmlReply | DownloadReply | (Reply & { html?: never; markdown?: never })
 
-export function post(path: 'action', data?: object): Promise<MarkdownReply | DownloadReply>
-export function post(path: 'ui-action', data?: object): Promise<HtmlReply | DownloadReply>
-export function post(path: string, data?: object): Promise<ResponseData>
-export async function post(path: string, data = {}): Promise<ResponseData> {
+export function post(path: 'action', data?: object, request?: typeof fetch): Promise<MarkdownReply | DownloadReply>
+export function post(path: 'ui-action', data?: object, request?: typeof fetch): Promise<HtmlReply | DownloadReply>
+export function post(path: string, data?: object, request?: typeof fetch): Promise<ResponseData>
+export async function post(path: string, data = {}, request: typeof fetch = globalThis.fetch): Promise<ResponseData> {
   const accept = path === 'action' ? 'text/markdown' : path === 'ui-action' ? 'text/html' : 'application/json'
   const before = currentView()
   if ('view' in data && before && data.view !== before) throw Error('页面已变化，请重新读取后操作')
   const bodyData = encodeRequest({ view: before, ...data })
-  const response = await fetch('/ai/' + path, {
+  const response = await request('/ai/' + path, {
     method: 'POST', redirect: 'error',
     headers: { ...(typeof bodyData === 'string' && { 'Content-Type': 'application/json' }), Accept: accept },
     body: bodyData,
@@ -116,7 +116,7 @@ export async function post(path: string, data = {}): Promise<ResponseData> {
   return { version, message, html: body, continuing }
 }
 
-export function createPageActions() {
+export function createPageActions(request?: typeof fetch) {
   let pending = Promise.resolve()
   let lastEdit: { base: number; version: number; refs: number[] } | undefined
   function send(command: PageRequest, { version, markdown }: { version: number; markdown?: string }, source: string) {
@@ -138,7 +138,7 @@ export function createPageActions() {
         const raw = markdown.replace(/^(?:成功|失败) · [^\n]*\n\n/, '')
         payload = prepareAction(raw, version, command)
       }
-      const reply = await post(source === '人类' ? 'ui-action' : 'action', { ...payload, version: queued ? prior.version : version, source })
+      const reply = await post(source === '人类' ? 'ui-action' : 'action', { ...payload, version: queued ? prior.version : version, source }, request)
       if (source === '人类' && typeof command === 'string' && command.startsWith('fill(')) {
         const refs = queued ? reply.continuing.filter(ref => prior.refs.includes(ref)) : reply.continuing
         lastEdit = { base: queued ? prior.base : version, version: reply.version, refs }

@@ -84,17 +84,17 @@ test('待办自定义日期控件带原生提交信息，HTML 和 Markdown 随�
   assert.match(await (await request('/ai/page')).text(), /2028-02-29/)
 })
 
-test('AI 视图的点击、填写和控制台读取走 Markdown，只有人类视图返回 HTML', async t => {
+test('AI 视图的点击、填写和控制台读取走 Markdown，只有人类视图返回 HTML', async () => {
   const request = client(createMiddleware(commerce))
   const calls: string[] = []
-  t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+  const { send } = createPageActions(async (input, options = {}) => {
+    const url = String(input)
     const response = await request(url, JSON.parse(String(options.body)))
     const type = response.headers.get('content-type')!.split(';')[0]
     assert.equal(new Headers(options.headers).get('accept'), type)
     calls.push(url + ' ' + type)
     return response
   })
-  const { send } = createPageActions()
   const markdown = await (await request('/ai/page')).text()
   const first = await send('click(1)', { version: 1, markdown }, 'AI 视图')
   assert.match(first.markdown!, /# 订单查询/)
