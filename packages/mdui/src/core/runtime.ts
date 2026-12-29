@@ -6,7 +6,7 @@ import { bindForms, controlAction, createComponents, isDialog, visibleControls, 
 export type Command =
   | { action: 'read' | 'back' }
   | { action: 'open'; path: string }
-  | { action: 'click'; ref: number }
+  | { action: 'click'; ref: number; files?: ReadonlyMap<string, File> }
   | { action: 'fill'; ref: number; value: string }
 
 export function parseCommand(input: string): Command {
@@ -83,7 +83,7 @@ export function definePage<S>(definition: Definition<S>) {
       const value = cmd.action === 'fill' ? cmd.value : ''
       if (c.options && !c.options.includes(value)) throw Error('可选值为 ' + c.options.join('、'))
       if (value.length > 40 || /[\u0000-\u001f\u007f\u2028\u2029]/.test(value)) throw Error('输入超过 40 个字符或含换行、控制符')
-      return handlers[c.ref - 1](value)
+      return handlers[c.ref - 1](value, cmd.action === 'click' && cmd.files ? cmd.files : new Map())
     }
     return { page, controls, apply }
   }

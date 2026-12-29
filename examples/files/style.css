@@ -1,0 +1,6 @@
+.gui-tree [data-submit] {display: grid; gap: 12px}
+.gui-tree [data-submit] button {justify-self: end}
+.gui-tree [data-submit] .gui-field {gap: 8px}
+.file-status {margin: 16px 0; color: var(--secondary); line-height: 1.6}
+nav a.guide {font-size: 13px; text-decoration: none}
+nav a.guide:hover {color: var(--blue)}

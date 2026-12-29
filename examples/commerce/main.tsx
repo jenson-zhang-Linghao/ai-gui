@@ -126,7 +126,7 @@ function App() {
     setRunning(false)
   }
 
-  async function requestTask(text: string) {
+  async function requestTask(text: string, file?: File) {
     if (!connected) return notify('请等待本地服务重新连接')
     if (running || busy) return notify('请先停止当前任务')
     if (!text.trim()) return
@@ -134,7 +134,7 @@ function App() {
     setScriptMode(false)
     try {
       await idle()
-      await agentPost('task', { task: text, version: snapshot!.version })
+      await agentPost('task', { task: text, version: snapshot!.version }, file)
     } catch (e) { notify((e as Error).message) }
   }
 
@@ -173,7 +173,7 @@ function App() {
         const result = await post('action', { version, view: doc.view, ...input, source: '示例' })
         version = result.version
         await new Promise(resolve => setTimeout(resolve, 730))
-        doc = parseReferences(result.markdown.split('\n\n').slice(1).join('\n\n'))
+        if (result.markdown) doc = parseReferences(result.markdown.split('\n\n').slice(1).join('\n\n'))
         return doc.markdown
       }
       await step('open("/users")')
@@ -251,7 +251,7 @@ function App() {
               <option value="script">脚本回放</option>
             </select><ChevronDown size={15}/>
           </div>
-          {aiMode ? <AgentPrompt task={task} setTask={setTask} examples={[menuTask, ...examples]}
+          {aiMode ? <AgentPrompt key={snapshot.version} allowFile={snapshot.markdown.includes(':file]')} task={task} setTask={setTask} examples={[menuTask, ...examples]}
             placeholder="输入任务，例如：把张三的角色改成编辑员" busy={busy} connected={connected && agentConnected}
             requestTask={requestTask} stop={stopTask}/> : <>
           <div className="select"><select aria-label="选择示例任务" value={demo} disabled={running} onChange={e => setDemo(e.target.value)}>

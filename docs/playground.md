@@ -11,6 +11,7 @@
 | 示例 | 本地开发 | 构建与预览 |
 | --- | --- | --- |
 | 订单实验台（默认） | `npm run dev`，业务 5173、Agent 5180 | `npm run build`、`npm run preview` |
+| 文件上传与下载 | `npm run dev:files`，业务 5193、Agent 5200 | `npm run build -- --mode files` |
 | 待办清单（可选模型） | `npm run dev:tasks`，业务 5174、Agent 5181 | `npm run build:tasks`、`npm run preview:tasks` |
 
 ## 待办 Agent
@@ -116,6 +117,7 @@ Agent 进程从 `~/code/pptgen/config` 下的 `config.toml` 和 `config.local.to
 Agent 服务和命令行客户端都通过 [MarkdownBrowser](../packages/markdown-browser/src/index.ts) 访问业务服务。它只使用 `GET /ai/page` 和 `POST /ai/action`。解释器管理页面版本和引用，Agent 保留本次任务读取过的精简 Markdown 和简短历史。它无法读取未保存的浏览器输入。运行后展开控制台的「调用明细 → 业务接口请求」，可以查看请求参数、请求体字节数、view 大小、响应状态和版本。view 原文不会写入调用日志。
 
 - `submit` 每轮选择一个当前页面的链接。`[编辑](click:83)` 对应 `submit({action:83})`。看到新页面的 `[保存](submit:59)` 后才可用 `submit({action:59, fields:{name:"张三丰"}})` 一次保存。最后一步可带 `done:true`。
+- `draft` 在有可填写字段的普通页面提供分步编辑。模型可以调用 `draft({op:"fill", name:"name", value:"张三丰"})`、`draft({op:"select", name:"role", value:"编辑员"})`，然后调用 `submit({action:3})`。重名字段通过 `form` 选择容器。用 `clear` 清空字段，`reset` 撤销草稿。每步消耗一次模型调用，只有提交会发送表单。草稿仅存在于当次任务的解释器中，可在调用明细中查看。一次性提交仍是默认方式。
 - `read_page` 在增量信息不足时重新读取全页。版本冲突会停止当前任务，避免重放已执行的动作。
 - `review` 在 Markdown 的位置行声明核对步骤时取代普通提交。例如 `核对（确认=1，返回=2）` 对应本页两个 click 链接。停留不产生请求，确认或返回会提交对应链接。打开核对页时 `done:true` 不会结束任务。模型可按用户指示确认模拟数据。
 - `report` 在本地结束任务并给出回答、追问或已执行操作的回执。
@@ -268,3 +270,11 @@ curl -i http://127.0.0.1:5173/ai/action \
 - [HTML 渲染器](../packages/mdui/src/renderers/html.tsx) 和 [Markdown 渲染器](../packages/mdui/src/renderers/markdown.ts) 读取相同的页面对象。[实验台](../examples/commerce/main.tsx) 负责交互、指令调度与示例回放。
 
 此版本只供本机实验。没有身份鉴别、用户权限隔离和数据库。确认页是流程步骤，操作者可自行确认。接入真实业务前，需要按调用者隔离会话、在服务端执行授权、限制敏感操作并保护日志中的输入数据。
+
+## 文件实验台
+
+运行 `npm run dev:files` 后打开[文件实验台](http://127.0.0.1:5193/files)。无模型也能在 HTML 或 AI 视图中下载模板、选取模板上传、校验数量，再修改标题导出报告。示例仅接受不超过 64 KiB 的 UTF-8 文本，每行一个数字订单号。可以在[原生 HTML 入口](http://127.0.0.1:5193/ai/view)验证无脚本提交流程。
+
+- 顶部回形针为本次自然语言任务授权一个附件。手动表单选择的文件与 Agent 的附件相互独立。模型可见文件名、引用、大小和操作回执，文件内容由解释器与业务服务交换。请用模拟数据，避免在文件名中包含隐私信息。
+- 独立 Agent 服务的 `POST /ai/task` 可以发送含 `request`（任务 JSON）和 `attachment`（一个文件）的 multipart 请求。附件绑定为 `attachment_1`。不带附件时仍发送 JSON。
+- 下载由业务服务返回二进制附件。实验台通过与 `clientId` 匹配的 SSE 连接单独传递 `download` 事件，事件的 `bytes` 是供该标签页保存的 Base64 数据。此事件不进入任务历史或公共状态，连接断开后不补发。此机制仅用于本机示例，客户端标识不提供用户认证。

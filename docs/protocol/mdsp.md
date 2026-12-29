@@ -44,7 +44,7 @@ sequenceDiagram
 | `GET /ai/page` | 从业务初始页开始 | 完整 MDL 文档 |
 | `POST /ai/action` | 根据当前页面执行一项操作或重读页面 | 单行回执、空行、完整 MDL 文档 |
 
-客户端发送 `Accept: text/markdown`，POST 还发送 `Content-Type: application/json`。页面响应包含 `Content-Type: text/markdown; charset=utf-8` 和 `X-Page-Version`。响应头的版本必须与文档位置行一致。含上下文的响应应设置 `Cache-Control: no-store`。解释器不得把业务请求重定向到另一个服务。
+基础请求发送 `Accept: text/markdown`，普通 POST 还发送 `Content-Type: application/json`。页面响应包含 `Content-Type: text/markdown; charset=utf-8` 和 `X-Page-Version`。响应头的版本必须与文档位置行一致。含上下文的响应应设置 `Cache-Control: no-store`。解释器不得把业务请求重定向到另一个服务。
 
 ### 2.1 表单提交
 
@@ -135,6 +135,48 @@ X-Page-Version: 3
 
 回执为 `成功 · 消息` 或 `失败 · 消息`，消息不能包含实际换行。解释器按第一个空行分开回执和下一份文档。成功只表示本次操作完成。例如成功进入核对页时，最终业务动作仍待确认。
 
+### 2.4 文件传输（可选扩展）
+
+**上传**仍发一次 `POST /ai/action`。有实际文件时，使用 `multipart/form-data`。以下示例省略了部分 HTTP 头，文件内容为两行文本。
+
+```http
+POST /ai/action HTTP/1.1
+Content-Type: multipart/form-data; boundary=MDUI
+Accept: text/markdown
+
+--MDUI
+Content-Disposition: form-data; name="request"
+
+{"version":2,"view":"ctx_files","action":"orders.check","params":{},"fields":{}}
+--MDUI
+Content-Disposition: form-data; name="fields.attachment"; filename="orders.txt"
+Content-Type: text/plain
+
+1001
+1002
+--MDUI--
+```
+
+1. 唯一的文本分段 `request` 是原有 JSON 请求，保留普通字段和固定参数。每个已选文件使用一个 `fields.<业务名>` 分段。移除一次 `fields.` 前缀后，名称中的点号按原样保留。文件引用仅在解释器内解析，禁止把文件路径、引用或 Base64 正文填入文件字段。
+2. 分段不得重名，文件字段不能在 JSON 和二进制分段中重复。无选中文件时沿用 JSON，空字符串代表未选择。只允许显式表单的 submit 接收文件。click、独立字段、页面指令和批次不携带文件。
+3. 服务端从当前页恢复目标表单，在普通字段处理前和提交前校验文件归属、可写性、必填、大小和类型。文件名与 MIME 类型由客户端提供，业务处理器还应检查实际内容。文件仅在当前请求内传给处理器，不进入页面上下文、操作日志或模型输入。需要长期保存时由应用管理持久化和权限。
+4. 普通上传仍返回回执和 MDL。参考实现限制上传文件合计 10 MiB，字段可声明更低上限。整个 multipart 请求另允许 1,500,000 字节的表单开销。
+
+**下载**由单次 click 或 submit 触发。成功时返回文件作为响应体。以下示例的版本与请求一致。
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Disposition: attachment; filename*=UTF-8''orders.txt
+X-Page-Version: 2
+Cache-Control: no-store
+
+1001
+1002
+```
+
+解释器根据 `Content-Disposition: attachment` 识别下载，验证状态、页面版本、文件名和大小。参考实现的单次下载上限为 10 MiB。成功后生成本地文件引用和回执，保留原页面与 view。下载是只读操作，参数化导出仅使用本次请求的草稿，不提交状态变化或跳转。失败沿用普通错误响应。禁止将附件内容解析为页面、写入模型对话或自动执行。
+
 ## 3. 服务端页面生命周期
 
 以保存用户为例，任一服务实例收到请求后执行以下步骤。
@@ -192,6 +234,7 @@ X-Page-Version: 3
 | --- | --- |
 | 本地编号无效、字段未知、操作类型错配 | 直接拒绝，不发请求 |
 | 200 与合法文档 | 接受完整新页并替换引用表。读取或无状态变化时版本可保持不变 |
+| 200 与合法附件 | 交给宿主，保留原页与 view，向 Agent 返回文件元数据 |
 | 400 与 Markdown 失败回执 | 保留失败结果，接受回执后的有效页面。允许用户修正再提交。即使版本相同也要更新 view |
 | 409 | 上下文、版本或操作目标不匹配。停止当前操作，向宿主重新取得有效页面。无法恢复时从初始页重新开始 |
 | JSON 错误、意外 HTML、缺失回执、响应版本不一致 | 作为传输或协议错误处理，不把错误正文当成页面交给模型 |

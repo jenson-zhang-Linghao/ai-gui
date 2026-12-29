@@ -1,6 +1,6 @@
 {
   "name": "@linghao-ai/mdui",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "description": "Render HTML and MDL from one TypeScript page and handle MDSP actions on the server.",
   "repository": {
@@ -106,6 +106,6 @@
     "@types/react-dom": "19.2.3"
   },
   "dependencies": {
-    "@linghao-ai/markdown-browser": "0.2.1"
+    "@linghao-ai/markdown-browser": "0.3.0"
   }
 }

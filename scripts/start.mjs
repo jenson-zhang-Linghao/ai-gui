@@ -25,7 +25,7 @@ const app = spawn(process.execPath, [vite, ...(preview ? ['preview'] : []), '--h
 const agentEnv = { ...process.env }
 delete agentEnv.AI_GUI_VIEW_KEY
 const agent = spawn(process.execPath, ['--import', 'tsx', 'examples/agent-server.ts',
-  'http://127.0.0.1:' + port, String(agentPort), tasks ? 'tasks' : 'commerce'], { env: agentEnv, stdio: 'inherit' })
+  'http://127.0.0.1:' + port, String(agentPort), option('--mode') ?? 'commerce'], { env: agentEnv, stdio: 'inherit' })
 let stopping = false
 function stop() {
   stopping = true

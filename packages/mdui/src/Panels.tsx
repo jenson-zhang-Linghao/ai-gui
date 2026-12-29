@@ -123,11 +123,15 @@ export function AgentView({ snapshot, send, hover, onHover, expand, notify, chil
         const data = new FormData(e.currentTarget)
         const entries = fields.filter(f => button?.value === 'search' ? f.type === 'search' :
           action || data.get(f.name) !== f.value)
-        const values = Object.fromEntries(entries.map(f => [f.name, String(data.get(f.name))]))
+        const values = Object.fromEntries(entries.map(f => {
+          const value = data.get(f.name)
+          return [f.name, value instanceof File && value.name ? value : typeof value === 'string' ? value : '']
+        }))
         send({ action, fields: values }, 'AI 视图', version)
       }}>
         {fields.map(f => <label key={f.name}><span>{f.label} · {f.name}</span>
-          {f.options ? <select name={f.name} aria-label={f.label} required={f.required} defaultValue={f.value} autoFocus={editing.name === f.name}>
+          {f.type === 'file' ? <input type="file" name={f.name} aria-label={f.label} required={f.required} accept={f.accept}/>
+            : f.options ? <select name={f.name} aria-label={f.label} required={f.required} defaultValue={f.value} autoFocus={editing.name === f.name}>
             {(!f.value || (f.type !== 'select' && !f.required)) && <option value="">未设置</option>}
             {f.value && !f.options.includes(f.value) && <option value={f.value} disabled>{f.value}</option>}
             {f.options.map(o => <option key={o} value={o}>{o}</option>)}

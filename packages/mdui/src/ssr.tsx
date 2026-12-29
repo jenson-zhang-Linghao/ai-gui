@@ -22,7 +22,8 @@ export function createHtmlRenderer(Human = DefaultHuman) {
       </div>}
     </form>
     {Array.from(new Set(visibleControls(page).map(c => c.form))).map(name => name &&
-      <form key={name} id={formId(name)} action="/ai/ui-action" method="post" hidden noValidate>
+      <form key={name} id={formId(name)} action="/ai/ui-action" method="post" hidden noValidate
+        encType={visibleControls(page).some(c => c.form === name && c.field?.type === 'file') ? 'multipart/form-data' : undefined}>
         <input type="hidden" name="version" value={version}/>
       </form>)}</>
   )

@@ -1,6 +1,6 @@
 {
   "name": "mdui-examples",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,6 +16,7 @@
     "prepreview": "npm run mdx",
     "pretest": "npm run mdx",
     "preverify:ai": "npm run mdx",
+    "dev:files": "npm run dev -- --mode files --port 5193",
     "dev:tasks": "npm run dev -- --mode tasks --port 5174",
     "build:agent": "npm run build:browser && node scripts/build-agent.mjs",
     "build:tasks": "npm run build -- --mode tasks",
@@ -34,8 +35,8 @@
     "@earendil-works/pi-agent-core": "1.12.0",
     "@earendil-works/pi-ai": "1.12.0",
     "@earendil-works/pi-schema": "1.12.0",
-    "@linghao-ai/mdui": "0.7.0",
-    "@linghao-ai/markdown-browser": "0.2.1",
+    "@linghao-ai/mdui": "0.8.0",
+    "@linghao-ai/markdown-browser": "0.3.0",
     "@mdx-js/mdx": "3.1.1",
     "gpt-tokenizer": "^3.0.0",
     "lucide-react": "1.91.0",

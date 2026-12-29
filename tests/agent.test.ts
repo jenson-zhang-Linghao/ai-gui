@@ -234,6 +234,30 @@ test('任务停止后，即便旧模型返回动作也不影响新任务', async
   assert.equal(session.snapshot.page.path, '/customers')
 })
 
+test('Pi 可以分步暂存字段并一次提交，本地编辑不执行后端操作', async () => {
+  const session = createSession()
+  const agent = await agentFor(session, config, scripted([
+    click('用户管理'), click('张三/编辑'),
+    call('draft', { op: 'clear', name: 'name' }),
+    call('draft', { op: 'reset', form: 'edit' }),
+    call('draft', { op: 'fill', name: 'name', value: '张三丰' }),
+    call('draft', { op: 'select', name: 'role', value: '访客' }),
+    call('submit', { action: 3, done: true }),
+  ]))
+  await agent.run('分步填写张三的姓名为张三丰、角色为访客，再保存')
+  assert.equal(agent.status.outcome, 'executed')
+  assert.equal(agent.status.requests!.length, 4)
+  assert.equal(session.snapshot.version, 4)
+  const rounds = agent.status.rounds
+  assert.match(rounds[3].markdown, /姓名 = ""/)
+  assert.equal(rounds[4].markdown, rounds[2].markdown)
+  assert.match(rounds[6].markdown, /本地草稿（未提交）/)
+  assert.match(rounds[6].markdown, /姓名 = "张三丰"/)
+  assert.match(rounds[6].markdown, /角色 = "访客"/)
+  assert.match(session.snapshot.markdown, /101 张三丰 访客/)
+  assert.deepEqual(JSON.parse(agent.status.requests!.at(-1)!.body!).fields, { name: '张三丰', role: '访客' })
+})
+
 test('核对页隔离普通操作，停留不点击，返回只点击取消', async () => {
   const session = createSession()
   const tools: string[][] = []
@@ -251,7 +275,7 @@ test('核对页隔离普通操作，停留不点击，返回只点击取消', as
   await agent.run('预览禁用张三')
   const { snapshot } = session
   assert.equal(snapshot.page.kind, 'confirm')
-  assert.deepEqual(tools, [['submit', 'report'], ['submit', 'report'], ['review', 'report']])
+  assert.deepEqual(tools, [['submit', 'report'], ['submit', 'draft', 'report'], ['review', 'report']])
   assert.deepEqual(agent.status.rounds[2].commands, [])
   const version = snapshot.version
   const cancel = snapshot.page.cancel.ref

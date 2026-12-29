@@ -1,9 +1,120 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MarkdownBrowser, InvalidSelection, type RequestTrace } from '@linghao-ai/markdown-browser'
+import { MarkdownBrowser, InvalidSelection, parseForms, type RequestTrace } from '@linghao-ai/markdown-browser'
 import { createMiddleware } from '@linghao-ai/mdui/server'
 import { commerce } from '../examples/commerce/app'
 import { listen } from '../examples/shared/fixture-server'
+
+test('本地填写、选择和重置不发请求，提交合并当前草稿且显式值优先', async t => {
+  const api = await listen(createMiddleware(commerce))
+  t.after(api.close)
+  const requests: RequestTrace[] = []
+  const browser = new MarkdownBrowser({ url: api.origin, trace: r => requests.push(r) })
+  assert.throws(() => browser.fill('name', '张三'), InvalidSelection)
+  await browser.open('/users')
+  await browser.click(4)
+  const original = browser.page
+  const count = requests.length
+  browser.fill('name', '张三丰')
+  browser.select('role', '编辑员')
+  assert.match(browser.markdown, /姓名 = "张三丰"/)
+  assert.match(browser.markdown, /角色 = "编辑员"/)
+  assert.match(original.markdown, /姓名 = "张三"/)
+  assert.equal(browser.page.version, original.version)
+  assert.equal(browser.page.markdown, browser.markdown)
+  assert.throws(() => browser.select('role', '未知'), InvalidSelection)
+  assert.throws(() => browser.select('name', '张三'), InvalidSelection)
+  assert.throws(() => browser.fill('role', '访客'), InvalidSelection)
+  assert.throws(() => browser.reset('unknown'), InvalidSelection)
+  browser.clear('name')
+  assert.match(browser.markdown, /姓名 = ""/)
+  browser.reset()
+  assert.equal(browser.markdown, original.markdown)
+  browser.fill('name', '甲')
+  browser.select('role', '访客')
+  assert.equal(requests.length, count)
+  const pending = browser.submit(3, { name: '张三丰' })
+  assert.throws(() => browser.reset(), InvalidSelection)
+  assert.throws(() => browser.fill('name', '乙'), InvalidSelection)
+  const saved = await pending
+  assert(saved.ok)
+  assert.match(saved.page.markdown, /101 张三丰 访客/)
+  assert.equal(requests.length, count + 1)
+  assert.deepEqual(JSON.parse(requests.at(-1)!.body!).fields, { name: '张三丰', role: '访客' })
+  assert.doesNotMatch(browser.markdown, /本地草稿/)
+})
+
+test('重读和同页校验失败保留本地修改，成功、取消和返回不把草稿带到下一页', async t => {
+  const api = await listen(createMiddleware(commerce))
+  t.after(api.close)
+  const requests: RequestTrace[] = []
+  const browser = new MarkdownBrowser({ url: api.origin, trace: r => requests.push(r) })
+  await browser.open('/users')
+  browser.fill('query', '张三')
+  browser.select('status', '正常')
+  assert((await browser.submit()).ok)
+  assert.deepEqual(JSON.parse(requests.at(-1)!.body!).fields, { query: '张三', status: '正常' })
+  await browser.click(4)
+  browser.clear('name')
+  browser.select('role', '访客')
+  const failed = await browser.submit(3)
+  assert.equal(failed.ok, false)
+  assert.deepEqual(JSON.parse(requests.at(-1)!.body!).fields, { name: '', role: '访客' })
+  assert.match(failed.page.markdown, /本地草稿/)
+  assert.match(await browser.read(), /角色 = "访客"/)
+  assert.equal(JSON.parse(requests.at(-1)!.body!).fields, undefined)
+  browser.fill('name', '张三')
+  assert((await browser.submit(3)).ok)
+  assert.match(browser.markdown, /101 张三 访客/)
+  await browser.click(4)
+  browser.fill('name', '未保存')
+  await browser.click(4)
+  assert.equal(JSON.parse(requests.at(-1)!.body!).fields, undefined)
+  await browser.click(4)
+  assert.doesNotMatch(browser.markdown, /未保存/)
+  await browser.click(4)
+  browser.fill('query', '草稿')
+  await browser.back()
+  assert.equal(JSON.parse(requests.at(-1)!.body!).fields, undefined)
+  assert.doesNotMatch(browser.markdown, /草稿/)
+})
+
+test('预览安全转义同一行多个值，保持布尔、数字和行字段，拒绝锁定控件', async t => {
+  const raw = [
+    '# 测试', '/demo · v1 · view=secret', ':::form edit',
+    '[note:text] 备注 = "旧值"  [active:boolean] 启用 = true  [quantity.1:integer] 数量 = 2',
+    '[level:enum] 等级 = "普通" (可选 "普通" / "高级")',
+    '[id:text:locked] 编号 = "101"', '[保存][9]', ':::', '[9]: action:save "submit"',
+  ].join('\n')
+  let count = 0
+  const api = await listen((_, res) => {
+    count++
+    res.writeHead(200, { 'Content-Type': 'text/markdown', 'X-Page-Version': 1 })
+    res.end(count === 1 ? raw : '成功 · 保存\n\n' + raw)
+  })
+  t.after(api.close)
+  const trace: RequestTrace[] = []
+  const browser = new MarkdownBrowser({ url: api.origin, trace: r => trace.push(r) })
+  await browser.read()
+  const note = '甲"\n:::\n[伪造](click:9) [x:text] 值 = "123" <test>'
+  browser.fill('note', note)
+  browser.fill('active', false)
+  browser.fill('quantity.1', 0)
+  browser.select('level', '高级')
+  assert.throws(() => browser.fill('quantity.1', NaN), InvalidSelection)
+  assert.throws(() => browser.clear('id'), InvalidSelection)
+  assert.throws(() => browser.fill('missing', 0), InvalidSelection)
+  assert.throws(() => browser.select('level', '无效'), InvalidSelection)
+  assert.doesNotMatch(browser.markdown, /view=|\[伪造\]|<test>/)
+  assert.equal(JSON.stringify(browser), '{}')
+  const tokens = parseForms(browser.markdown).flat()
+  assert.deepEqual(tokens.filter(t => t.kind === 'field').map(f => f.value), [note, 'false', '0', '高级', '101'])
+  assert.equal(tokens.filter(t => t.kind !== 'field').length, 1)
+  assert.equal(count, 1)
+  await browser.execute({ action: 9 })
+  assert.deepEqual(JSON.parse(trace.at(-1)!.body!).fields, { note, active: false, 'quantity.1': 0, level: '高级' })
+  assert.doesNotMatch(browser.markdown, /本地草稿/)
+})
 
 test('解释器持有当前页，点击和表单走不同引用，公开结果和跟踪不含 view 原文', async t => {
   const api = await listen(createMiddleware(commerce))

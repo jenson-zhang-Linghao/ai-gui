@@ -1,23 +1,38 @@
-import React, { useState } from 'react'
-import { ChevronDown, Sparkles, Square } from 'lucide-react'
+import React, { useRef, useState } from 'react'
+import { ChevronDown, Paperclip, Sparkles, Square, X } from 'lucide-react'
 import type { AgentStatus } from '@linghao-ai/mdui'
 
-export function AgentPrompt({ task, setTask, examples, placeholder, busy, connected, requestTask, stop }: {
+export function AgentPrompt({ task, setTask, examples, placeholder, busy, connected, requestTask, stop, allowFile }: {
   task: string
   setTask: (value: string) => void
   examples: string[]
   placeholder: string
   busy: boolean
   connected: boolean
-  requestTask: (text: string) => void
+  allowFile?: boolean
+  requestTask: (text: string, file?: File) => void
   stop: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
+  const [attachment, setAttachment] = useState<File>()
   function submit() {
     setOpen(false)
-    requestTask(task)
+    requestTask(task, allowFile ? attachment : undefined)
+    setAttachment(undefined)
   }
   return <form className="task" onSubmit={e => { e.preventDefault(); if (!busy) submit() }}>
+    {allowFile && <>
+      <input hidden type="file" ref={picker} onChange={e => {
+        setAttachment(e.currentTarget.files?.[0])
+        e.currentTarget.value = ''
+      }}/>
+      <button type="button" className={attachment ? "task-file" : "icon"} disabled={busy} aria-label={attachment ? '移除附件 ' + attachment.name : '添加任务附件'}
+        title={attachment ? '移除 ' + attachment.name : '添加任务附件'}
+        onClick={() => attachment ? setAttachment(undefined) : picker.current?.click()}>
+        {attachment ? <><span>{attachment.name}</span><X size={14}/></> : <Paperclip/>}
+      </button>
+    </>}
     <div className="task-input" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
       onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}>
       <input aria-label="AI 任务" placeholder={placeholder}

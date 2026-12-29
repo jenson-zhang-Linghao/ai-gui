@@ -1,5 +1,5 @@
 import { prepareAction } from '@linghao-ai/markdown-browser'
-import { parseReferences, type PageRequest } from './protocol.js'
+import { encodeRequest, readAttachment, parseReferences, type PageRequest } from './protocol.js'
 import type { LabSnapshot, PageView } from './presentation.js'
 
 // sessionStorage is scoped to this tab and its same-origin iframe. Other tabs can branch independently.
@@ -60,25 +60,38 @@ export function observeView<K extends 'events' | 'view-events'>(path: K,
 
 type Reply = { version: number; message: string; continuing: number[] }
 type MarkdownReply = Reply & { markdown: string; html?: never }
+type DownloadReply = Reply & { download: File; html?: never; markdown?: never }
 type HtmlReply = Reply & { html: string; markdown?: never }
-type ResponseData = MarkdownReply | HtmlReply | (Reply & { html?: never; markdown?: never })
+type ResponseData = MarkdownReply | HtmlReply | DownloadReply | (Reply & { html?: never; markdown?: never })
 
-export function post(path: 'action', data?: object): Promise<MarkdownReply>
-export function post(path: 'ui-action', data?: object): Promise<HtmlReply>
+export function post(path: 'action', data?: object): Promise<MarkdownReply | DownloadReply>
+export function post(path: 'ui-action', data?: object): Promise<HtmlReply | DownloadReply>
 export function post(path: string, data?: object): Promise<ResponseData>
 export async function post(path: string, data = {}): Promise<ResponseData> {
   const accept = path === 'action' ? 'text/markdown' : path === 'ui-action' ? 'text/html' : 'application/json'
   const before = currentView()
   if ('view' in data && before && data.view !== before) throw Error('页面已变化，请重新读取后操作')
+  const bodyData = encodeRequest({ view: before, ...data })
   const response = await fetch('/ai/' + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: accept },
-    body: JSON.stringify({ view: before, ...data }),
+    method: 'POST', redirect: 'error',
+    headers: { ...(typeof bodyData === 'string' && { 'Content-Type': 'application/json' }), Accept: accept },
+    body: bodyData,
   })
   const type = response.headers.get('content-type')?.split(';')[0].trim()
   if (!response.ok && type === 'application/json') {
     const result = await response.json()
     throw Error(result.error || result.message || '提交失败')
+  }
+  const file = await readAttachment(response)
+  if (file) {
+    const version = Number(response.headers.get('X-Page-Version'))
+    if (!('version' in data) || data.version !== version || before !== currentView()) throw Error('页面已变化，请重新下载')
+    const anchor = document.createElement('a')
+    anchor.href = URL.createObjectURL(file)
+    anchor.download = file.name
+    anchor.click()
+    setTimeout(() => URL.revokeObjectURL(anchor.href), 30000)
+    return { version, message: '已下载 ' + file.name, download: file, continuing: [] }
   }
   if (type !== accept) throw Error('响应格式错误，预期 ' + accept)
   if (type === 'application/json') {

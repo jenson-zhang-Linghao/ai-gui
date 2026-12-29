@@ -18,7 +18,7 @@ Agent 通过 HTTP 读写页面，无需启动 Chrome、解析 DOM 或操作屏�
 | **MarkdownBrowser 解释器** | 解析引用和字段，管理版本与上下文，组装 HTTP 请求 | [SDK 文档](packages/markdown-browser/README.md) · [无模型示例](docs/protocol/demo.mjs) |
 | **Agent 或脚本** | 阅读页面、选择目标、填写业务字段、核对结果 | [Pi Agent](examples/shared/adapters/pi-agent.ts) · [规则脚本](examples/agent.mjs) |
 
-项目将页面语言和服务端处理分别写成两份 **v0.2 协议草案**。借用 Web 的分工来理解，**[MDL](docs/protocol/mdl.md)** 像 HTML，描述页面内容、输入字段与链接。**[MDSP](docs/protocol/mdsp.md)** 像 JSP，规定服务端如何重建页面、处理提交并生成下一页。两者之间使用 HTTP 交换 Markdown 和 JSON。
+项目将页面语言和服务端处理分别写成两份 **v0.2 协议草案**。借用 Web 的分工来理解，**[MDL](docs/protocol/mdl.md)** 像 HTML，描述页面内容、输入字段与链接。**[MDSP](docs/protocol/mdsp.md)** 像 JSP，规定服务端如何重建页面、处理提交并生成下一页。两者之间使用 HTTP 交换 Markdown 和 JSON。[可选文件扩展](docs/protocol/mdsp.md#24-文件传输可选扩展)支持表单上传和附件下载，继续使用 `click` 和 `submit`。
 
 ## 本地启动
 
@@ -44,6 +44,7 @@ npm run dev
 | 想试什么 | 运行方式 |
 | --- | --- |
 | 无浏览器、无模型的端到端示例 | 在仓库运行 `npm run build:framework` 和 `node docs/protocol/demo.mjs`。脚本在本机临时端口启动服务，读取台灯状态、切换并断言结果 |
+| 上传文件、下载模板和带参数导出 | 运行 `npm run dev:files`，打开[文件实验台](http://127.0.0.1:5193/files)。[服务端源码](examples/files/app.ts) · [解释器用法](packages/markdown-browser/README.md#文件传输) |
 | 待办、日期字段和自定义渲染 | 运行 `npm run dev:tasks`，打开[待办工作台](http://127.0.0.1:5174/tasks) |
 | 纯 HTML 表单 | 订单服务启动后打开 [HTML 业务页](http://127.0.0.1:5173/ai/view)，关闭 JavaScript 也可提交 |
 | 自然语言任务 | 在 Agent 进程配置 `DEEPSEEK_API_KEY`。[查看进程、任务接口与用量说明](docs/playground.md#pi-agent-与-deepseek) |
@@ -127,7 +128,9 @@ if (!reply.ok) throw Error(reply.message)
 console.log(browser.markdown)
 ```
 
-要接入自己的业务，先看[从零声明一个应用](docs/framework.md#从零声明一个应用)、[服务端 MDX 模板](docs/mdx.md)和[完整的客户端与服务端示例](docs/protocol/demo.mjs)。从旧包升级可查阅[迁移要点](packages/mdui/README.md#从-06-升级到-07)。
+仓库版 MarkdownBrowser 也支持[分步填写](packages/markdown-browser/README.md#分步填写)。用 `fill`、`select`、`clear` 和 `reset` 在本地编辑，最后通过 `submit` 一次提交当前表单。
+
+要接入自己的业务，先看[从零声明一个应用](docs/framework.md#从零声明一个应用)、[服务端 MDX 模板](docs/mdx.md)和[完整的客户端与服务端示例](docs/protocol/demo.mjs)。从旧包升级可查阅[迁移要点](packages/mdui/README.md#从-07-升级到-08)。
 
 ## 单独运行 Agent
 

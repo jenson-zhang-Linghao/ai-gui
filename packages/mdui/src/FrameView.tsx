@@ -65,7 +65,7 @@ function ViewMarkup({ view, send, hover, onHover }: Props) {
     const inputs = group.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name^="fields."]:enabled')
     const fields = Object.fromEntries(Array.from(inputs)
       .filter(el => el.closest('[data-submit]') === group)
-      .map(el => [el.name.slice(7), el.value]))
+      .map(el => [el.name.slice(7), el instanceof HTMLInputElement && el.type === 'file' ? el.files?.[0] ?? '' : el.value]))
     void submit({ fields, action })
   }
   function fill(target: EventTarget) {

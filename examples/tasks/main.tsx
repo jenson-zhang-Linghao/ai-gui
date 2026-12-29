@@ -84,7 +84,7 @@ function Tasks() {
         if (playback.current !== id) return
         const result = await post('action', { version: current, view: doc.view, command, source: '示例' })
         current = result.version
-        doc = parseReferences(result.markdown.split('\n\n').slice(1).join('\n\n'))
+        if (result.markdown) doc = parseReferences(result.markdown.split('\n\n').slice(1).join('\n\n'))
         await new Promise(resolve => setTimeout(resolve, 650))
       }
     } catch (e) {
@@ -101,7 +101,7 @@ function Tasks() {
     catch (e) { setError((e as Error).message) }
   }
 
-  async function manage(action: 'clear' | 'stop' | 'task', text?: string) {
+  async function manage(action: 'clear' | 'stop' | 'task', text?: string, file?: File) {
     setError('')
     if (!connected && action !== 'stop') return setError('请等待本地服务重新连接')
     if (action === 'task') {
@@ -116,7 +116,7 @@ function Tasks() {
     try {
       if (action !== 'stop') await idle()
       if (action === 'clear') await clear(action)
-      else await agentPost(action, action === 'task' ? { task: text, version } : {})
+      else await agentPost(action, action === 'task' ? { task: text, version } : {}, file)
     } catch (e) { setError((e as Error).message) }
   }
 
@@ -152,9 +152,9 @@ function Tasks() {
           </div>
           {offline ? <button className="primary" onClick={runScript} disabled={!playing && !connected}>
             {playing ? <Square size={13}/> : <Play size={14}/>}{playing ? '停止示例' : '演示跨页查看任务'}
-          </button> : <AgentPrompt task={task} setTask={setTask} examples={examples}
+          </button> : <AgentPrompt key={version} allowFile={snapshot.markdown.includes(':file]')} task={task} setTask={setTask} examples={examples}
             placeholder="输入任务，例如添加待办「准备周报」" busy={busy} connected={connected}
-            requestTask={text => manage('task', text)} stop={() => manage('stop')}/>}
+            requestTask={(text, file) => manage('task', text, file)} stop={() => manage('stop')}/>}
         </div>
       </div>
       {error && <div className="task-error" role="alert">{error}<button className="icon" aria-label="关闭提示" onClick={() => setError('')}><X/></button></div>}

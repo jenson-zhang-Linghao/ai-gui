@@ -11,6 +11,10 @@ export function describeField(field: FieldSchema, value: string, renderers: AIFi
   control: FieldAvailability & OptionRestrictions) {
   const hints: string[] = []
   switch (field.type) {
+    case 'file':
+      if (field.accept) hints.push('允许 ' + field.accept)
+      hints.push('最多 ' + field.maxBytes + ' B')
+      break
     case 'date': hints.push('YYYY-MM-DD'); break
     case 'integer': hints.push('整数'); break
     case 'number': hints.push('数字'); break
@@ -28,7 +32,7 @@ export function describeField(field: FieldSchema, value: string, renderers: AIFi
   else if (isAvailable(control)) hints.push('可用 "" 清空')
   if (field.description) hints.push(field.description)
   const raw = !value || field.type === 'text' || field.type === 'enum' ? JSON.stringify(value) : value
-  const defaultText = value ? raw : '未设置'
+  const defaultText = value || field.type === 'file' ? raw : '未设置'
   const format = renderers[field.type]
   const text = format ? format({ field, value, defaultText }) : defaultText
   if (typeof text !== 'string' || !text.trim()) throw Error(field.name + ' 需要返回非空文本')

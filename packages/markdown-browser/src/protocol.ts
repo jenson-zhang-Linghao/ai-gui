@@ -1,10 +1,13 @@
+import { describeFile, isFile, type FileLimits } from './files.js'
+export { encodeRequest, readAttachment, fileError, isFile, validFilename, maxFileBytes } from './files.js'
+
 // The public grammar lives in the Markdown itself. Values and choices use JSON
 // string literals so that quotes, spaces and separators round-trip unchanged.
-export type FormRequest = { fields: Record<string, string | number | boolean>; action?: number }
+export type FormRequest = { fields: Record<string, string | number | boolean | File>; action?: number }
 export type PageRequest = string | FormRequest
 
 type Token = { form?: string; index: number; text: string; label: string; blocked: boolean }
-export type MarkdownField = Token & {
+export type MarkdownField = Token & FileLimits & {
   kind: 'field'; name: string; type: string; value: string; options?: string[]; required: boolean
   min?: string; max?: string; maxLength?: number
 }
@@ -13,7 +16,7 @@ export type MarkdownLink = Token & { kind: 'click' | 'submit'; ref: number; busy
 const quoted = /"(?:[^"\\]|\\.)*"/
 const assignment = new RegExp('^ ([^\\[\\]\\n]+?) = (' + quoted.source + '|[^\\s]+)')
 const choices = new RegExp('^ \\(可选 (' + quoted.source + '(?: / ' + quoted.source + ')*)')
-const markers = /\[([^\[\]\n]+)\]\((click|submit):([1-9]\d*)\)|\[([\p{L}_][\p{L}\p{N}_.-]*):(text|search|select|date|integer|number|enum|boolean)(:locked)?\]/gu
+const markers = /\[([^\[\]\n]+)\]\((click|submit):([1-9]\d*)\)|\[([\p{L}_][\p{L}\p{N}_.-]*):(text|search|select|date|integer|number|enum|boolean|file)(:locked)?\]/gu
 
 export function parseLine(line: string): (MarkdownField | MarkdownLink)[] {
   const tokens: (MarkdownField | MarkdownLink)[] = []
@@ -36,6 +39,9 @@ export function parseLine(line: string): (MarkdownField | MarkdownLink)[] {
     const value = field[2].startsWith('"') ? JSON.parse(field[2]) : field[2]
     tokens.push({ index, text, label: field[1], kind: 'field', name, type, value, options,
       min: /≥ ([\d.eE+-]+)/.exec(hints)?.[1], max: /≤ ([\d.eE+-]+)/.exec(hints)?.[1],
+      ...(type === 'file' && {
+        accept: /允许 ([^，)]+)/.exec(hints)?.[1], maxBytes: Number(/最多 (\d+) B/.exec(hints)?.[1]) || undefined,
+      }),
       maxLength: Number(/最多 (\d+) 字符/.exec(hints)?.[1]) || undefined,
       required: /[（(，]必填[，)）]/.test(hints), blocked: !!locked })
   }
@@ -72,6 +78,7 @@ export function parseForms(markdown: string) {
       else if (token.kind !== 'click') unscoped = true
       if (token.kind === 'submit') hasSubmit = true
       if (token.kind === 'field') {
+        if (token.type === 'file' && !form) throw Error('文件字段必须放入表单')
         const key = (form ?? '') + ':' + token.name
         if (fields.has(key)) throw Error('Markdown 中存在重复的操作或字段：' + token.name)
         fields.add(key)
@@ -82,6 +89,31 @@ export function parseForms(markdown: string) {
   if (form) throw Error('表单未闭合：' + form)
   if (forms.size && unscoped) throw Error('字段和 submit 操作必须位于表单内')
   return lines
+}
+
+/** Project local edits onto parsed field values without rewriting labels, links or form boundaries. */
+export function renderDraft(markdown: string, rows: ReturnType<typeof parseForms>,
+  drafts: ReadonlyMap<string | undefined, FormRequest['fields']>) {
+  const lines = markdown.split('\n')
+  rows.forEach((tokens, i) => {
+    // Offsets refer to the original line. Apply replacements from the right.
+    for (let j = tokens.length - 1; j >= 0; j--) {
+      const token = tokens[j]
+      if (token.kind !== 'field') continue
+      const edits = drafts.get(token.form)
+      if (!edits || !Object.hasOwn(edits, token.name)) continue
+      const line = lines[i]
+      const offset = token.index + token.text.length
+      const field = assignment.exec(line.slice(offset))!
+      const end = offset + field[0].length
+      const edit = edits[token.name]
+      const value = JSON.stringify(isFile(edit) ? describeFile(edit) : edit).replace(/[\[\]<>\u2028\u2029]/g,
+        c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+      lines[i] = line.slice(0, end - field[2].length) + value + line.slice(end)
+    }
+  })
+  lines[1] += ' · 本地草稿（未提交）'
+  return lines.join('\n')
 }
 
 // Reference definitions are transport data. Only the compact body goes to the model.

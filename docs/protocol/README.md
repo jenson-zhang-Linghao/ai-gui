@@ -68,13 +68,15 @@ POST /ai/action 200 {"version":2,"view":"[页面上下文]","action":"lamp.toggl
 日志中的 `[页面上下文]` 是脱敏占位符。若要单独验证已发布的 npm 包，可在空目录中保存 [demo.mjs](demo.mjs)，再运行以下命令。
 
 ```sh
-npm install @linghao-ai/mdui@0.7.0 @linghao-ai/markdown-browser@0.2.1
+npm install @linghao-ai/mdui@0.8.0 @linghao-ai/markdown-browser@0.3.0
 node demo.mjs
 ```
 
 ## 版本与范围
 
-本目录是 MDUI 项目的公开草案。**v0.2** 标识文档版本，页面里的 **v3** 表示某份页面状态的版本。npm 包又各自独立版本化。[@linghao-ai/mdui 0.7.0](https://www.npmjs.com/package/@linghao-ai/mdui/v/0.7.0) 与 [MarkdownBrowser 0.2.1](https://www.npmjs.com/package/@linghao-ai/markdown-browser/v/0.2.1) 支持 v0.2 新增的 [form 容器](mdl.md#31-表单容器)，也支持没有容器的 v0.1 页面。
+本目录是 MDUI 项目的公开草案。**v0.2** 标识文档版本，页面里的 **v3** 表示某份页面状态的版本。npm 包又各自独立版本化。[@linghao-ai/mdui 0.8.0](https://www.npmjs.com/package/@linghao-ai/mdui/v/0.8.0) 与 [MarkdownBrowser 0.3.0](https://www.npmjs.com/package/@linghao-ai/markdown-browser/v/0.3.0) 支持 v0.2 新增的 [form 容器](mdl.md#31-表单容器)，也支持没有容器的 v0.1 页面。
+
+MDUI 0.8.0 和 MarkdownBrowser 0.3.0 还支持可选的 [MDL 文件字段](mdl.md#32-文件字段可选扩展) 与 [MDSP 文件传输](mdsp.md#24-文件传输可选扩展)。已使用普通 JSON 表单的应用可以继续按原有方式提交。
 
 基础交互覆盖一个页面、一次选择、一次提交和一份新页面。普通文本与操作标记使用 Markdown，传输使用 HTTP 与 JSON。参考实现的 MDX 模板、React 组件、模型工具、任务队列、操作日志、实验台同步、加密格式和业务数据存储不构成跨实现依赖。v0.2 尚未定义能力发现、协议版本协商、身份认证和全局防重放。
 

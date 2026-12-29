@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Entry } from '@linghao-ai/mdui'
+import { fileError, maxFileBytes } from '@linghao-ai/markdown-browser/protocol'
 import { createAgent } from './adapters/pi-agent'
 
 type Controller = ReturnType<typeof createAgent>
@@ -40,15 +41,26 @@ export function createAgentService(target: string, factory: Factory = createAgen
     publish()
   }
   init()
-  async function run(agent: Controller, task: string, version: number, view?: string, clientId?: string) {
+  async function run(agent: Controller, task: string, version: number, view?: string, clientId?: string, attachment?: File) {
     const runId = ++generation
     try {
-      await agent.run(task, { version, view, onView(next) {
-        if (!clientId || generation !== runId) return
-        for (const [client, id] of subscribers) {
-          if (id === clientId) client.write('event: page\ndata: ' + JSON.stringify({ view: next }) + '\n\n')
-        }
-      } })
+      await agent.run(task, { version, view, files: attachment && new Map([['attachment_1', attachment]]),
+        async onDownload(file, info) {
+          // Binary data is delivered privately to the requesting tab, never in status/history.
+          if (!clientId) return
+          const bytes = Buffer.from(await file.arrayBuffer()).toString('base64')
+          if (generation !== runId) return
+          for (const [client, id] of subscribers) {
+            if (id === clientId) client.write('event: download\ndata: ' + JSON.stringify({ ...info, bytes }) + '\n\n')
+          }
+        },
+        onView(next) {
+          if (!clientId || generation !== runId) return
+          for (const [client, id] of subscribers) {
+            if (id === clientId) client.write('event: page\ndata: ' + JSON.stringify({ view: next }) + '\n\n')
+          }
+        },
+      })
     }
     catch {
       if (generation !== runId) return
@@ -89,9 +101,27 @@ export function createAgentService(target: string, factory: Factory = createAgen
     }
     if (req.method !== 'POST' || !['/ai/task', '/ai/stop', '/ai/clear'].includes(path ?? ''))
       return fail(404, '未知接口')
-    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return fail(415, '请使用 application/json')
+    const type = req.headers['content-type']?.split(';')[0]
     let data
-    try {
+    let attachment: File | undefined
+    if (type === 'multipart/form-data' && path === '/ai/task') {
+      try {
+        const parts: Buffer[] = []
+        let size = 0
+        for await (const part of req) {
+          size += part.length
+          if (size > maxFileBytes + 1_500_000) return fail(413, '请求过长')
+          parts.push(part)
+        }
+        const form = await new Response(Buffer.concat(parts), { headers: { 'Content-Type': req.headers['content-type']! } }).formData()
+        const request = form.get('request'), file = form.get('attachment')
+        if ([...form].length !== 2 || typeof request !== 'string' || request.length > 1_500_000 ||
+          !(file instanceof File) || fileError(file, {})) return fail(400, '任务附件无效')
+        attachment = file
+        data = JSON.parse(request)
+      } catch { return fail(400, '任务表单格式错误') }
+    } else if (type !== 'application/json') return fail(415, '请使用 application/json')
+    else try {
       let body = ''
       req.setEncoding('utf8')
       for await (const chunk of req) {
@@ -111,7 +141,7 @@ export function createAgentService(target: string, factory: Factory = createAgen
       if (controller.status.running) return fail(409, '已有任务在执行')
       if (data.view !== undefined && (typeof data.view !== 'string' || !/^[\w-]+$/.test(data.view)))
         return fail(400, '页面上下文无效')
-      void run(controller, data.task.trim(), data.version, data.view, data.clientId)
+      void run(controller, data.task.trim(), data.version, data.view, data.clientId, attachment)
       return json(202, { accepted: true })
     }
     generation++

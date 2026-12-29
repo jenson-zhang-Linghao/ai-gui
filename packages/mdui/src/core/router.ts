@@ -116,6 +116,10 @@ export function defineApp<const R extends RouteMap, S, Bookmark = undefined>(opt
       if (!view) throw Error(cmd.action === 'back' ? '已在顶层功能菜单' : '请选择菜单中的功能编号')
       if (cmd.action === 'back' && (page.kind === 'list' || page.kind === 'tree') && last) return back(state, last)
       const result = await view.apply(cmd)
+      if (result.download) {
+        if (result.navigate || result.back) throw Error('下载不能同时跳转页面')
+        return { state, message: result.message, download: result.download }
+      }
       const next = { ...state, data: result.state }
       if (result.back && last) return back(next, last)
       return { state: result.navigate ? go(next, result.navigate) : next, message: result.message }

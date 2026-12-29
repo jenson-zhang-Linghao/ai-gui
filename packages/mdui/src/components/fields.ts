@@ -1,3 +1,4 @@
+import { maxFileBytes } from '../protocol.js'
 import type { Availability, FieldAvailability, OptionRestrictions } from './availability.js'
 import type { Change } from './index.js'
 
@@ -8,8 +9,9 @@ type Text = { type: 'text'; maxLength?: number }
 type DateOnly = { type: 'date'; min?: string; max?: string }
 type Numeric = { type: 'integer' | 'number'; min?: number; max?: number }
 type Choice = { type: 'enum'; options: readonly string[] }
+type Upload = { type: 'file'; accept?: string; maxBytes?: number }
 type Flag = { type: 'boolean' }
-export type FieldSchema = Base & (Text | DateOnly | Numeric | Choice | Flag)
+export type FieldSchema = Base & (Text | DateOnly | Numeric | Choice | Flag | Upload)
 export type FieldType = FieldSchema['type']
 export type FieldValue = string | number | boolean | null
 type Handler<S, V> = {
@@ -22,11 +24,14 @@ export type FieldDefinition<S> = Base & FieldAvailability & (
   | ((Text | DateOnly | (Choice & OptionRestrictions)) & Handler<S, string>)
   | (Numeric & Nullable<S, number>)
   | (Flag & Nullable<S, boolean>)
+  | (Upload & { value?: never })
 )
 export type ActionDefinition<S> = Availability & {
-  name: string; label: string; danger?: boolean; submit?: boolean; batchBoundary?: boolean
-  onExecute: () => Change<S> | Promise<Change<S>>
-}
+  name: string; label: string; danger?: boolean; batchBoundary?: boolean
+} & (
+  | { submit: true; onExecute: (files: ReadonlyMap<string, File>) => Change<S> | Promise<Change<S>> }
+  | { submit?: false; onExecute: () => Change<S> | Promise<Change<S>> }
+)
 
 export function checkName(name: string) {
   if (typeof name !== 'string' || !/^[a-zA-Z_][\w.-]{0,79}$/.test(name) || name === 'back') throw Error('无效的业务名称 ' + name)
@@ -44,6 +49,14 @@ export function fieldSchema(def: FieldSchema): FieldSchema {
   const base = { name, label, required, description }
   if (!label.trim()) throw Error('缺少字段标签 ' + name)
   switch (type) {
+    case 'file': {
+      const maxBytes = def.maxBytes ?? maxFileBytes
+      const accept = def.accept?.toLowerCase().split(',').map(v => v.trim()).join(',')
+      if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > maxFileBytes) throw Error(label + ' 文件大小限制无效')
+      if (accept !== undefined && !accept.split(',').every(v =>
+        /^(?:\.[a-z0-9][\w.-]*|[\w.+-]+\/(?:\*|[\w.+-]+))$/.test(v))) throw Error(label + ' 文件类型限制无效')
+      return { ...base, type, accept, maxBytes }
+    }
     case 'text': {
       const maxLength = def.maxLength ?? 40
       if (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > 40) throw Error(label + ' 长度应为 1 至 40')
@@ -81,6 +94,7 @@ function parseValue(schema: FieldSchema, raw: string): FieldValue {
   if (schema.required && !raw.trim()) throw Error(label + '为必填项')
   if (raw === '') return type === 'number' || type === 'integer' || type === 'boolean' ? null : ''
   switch (schema.type) {
+    case 'file': throw Error('文件只能通过表单上传')
     case 'text':
       if (raw.length > (schema.maxLength ?? 40)) throw Error(label + '超过最大长度 ' + schema.maxLength)
       return raw
@@ -107,7 +121,7 @@ function parseValue(schema: FieldSchema, raw: string): FieldValue {
   }
 }
 
-export function bindField<S>(def: FieldDefinition<S>) {
+export function bindField<S>(def: Exclude<FieldDefinition<S>, Upload>) {
   const schema = fieldSchema(def)
   const value = def.value == null ? '' : String(def.value)
   // A required field may start empty, but a supplied value must fit its schema.

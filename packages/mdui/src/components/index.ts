@@ -1,5 +1,5 @@
 import { isAvailable, optionReason, type Availability, type FieldAvailability, type OptionRestrictions } from './availability.js'
-import { bindField, checkName, type ActionDefinition, type FieldDefinition, type FieldSchema } from './fields.js'
+import { bindField, fieldSchema, checkName, type ActionDefinition, type FieldDefinition, type FieldSchema } from './fields.js'
 import { Page as PageNode, Form, Section, Row, Text, Badge, checkData, lookup, treeBindings,
   type TreeView, type Components, type CustomNode, type ComponentProps } from './tree.js'
 
@@ -80,7 +80,7 @@ export type View = (MenuView | ((TableView | DialogView | TreeView) & { navigati
 export type Page = View & { path: string; pageTitle: string; background?: Page }
 
 export type Destination = { path: string; replace?: boolean; params?: Record<string, string | number | undefined> }
-export type Change<S> = { state: S; message: string; navigate?: Destination; back?: boolean }
+export type Change<S> = { state: S; message: string; download?: File; navigate?: Destination; back?: boolean }
 type Result<S> = Change<S> | Promise<Change<S>>
 type Effect<S> = (value: string) => Result<S>
 type ListProps<S, T> = {
@@ -101,8 +101,9 @@ type TableProps<S, T> = ListProps<S, T> & {
 
 export function createComponents<S>(definitions: Components = []) {
   const controls: Control[] = []
-  const handlers: Effect<S>[] = []
-  function register(props: Omit<Control, 'ref'>, effect: Effect<S>) {
+  type Handler = (value: string, files: ReadonlyMap<string, File>) => Result<S>
+  const handlers: Handler[] = []
+  function register(props: Omit<Control, 'ref'>, effect: Handler) {
     const control: Control = { ref: controls.length + 1, ...props }
     const options = control.field?.type === 'enum' && control.field.required ? control.field.options : control.options
     if (options?.length && isAvailable(control) && options.every(value => optionReason(control, value)))
@@ -112,6 +113,10 @@ export function createComponents<S>(definitions: Components = []) {
     return control
   }
   function Field(def: FieldDefinition<S>) {
+    if (def.type === 'file') {
+      return register({ type: 'field', field: fieldSchema(def), label: def.label, id: def.name, value: '',
+        readOnly: def.readOnly, busy: def.busy, disabled: def.disabled }, () => { throw Error('文件只能通过表单上传') })
+    }
     const { schema, value, apply } = bindField(def)
     return register({ type: 'field', field: schema, label: schema.label, id: schema.name, value,
       readOnly: def.readOnly, busy: def.busy, disabled: def.disabled,
@@ -119,7 +124,7 @@ export function createComponents<S>(definitions: Components = []) {
   }
   function Action({ name, label, danger, submit, batchBoundary, disabled, busy, onExecute }: ActionDefinition<S>) {
     checkName(name)
-    return register({ type: 'action', operation: name, id: name, label, danger, submit, batchBoundary, disabled, busy }, () => onExecute())
+    return register({ type: 'action', operation: name, id: name, label, danger, submit, batchBoundary, disabled, busy }, (_, files) => submit ? onExecute(files) : onExecute())
   }
   function Input(label: string, value: string, onChange: Effect<S>, options: FieldAvailability & { required?: boolean; name?: string; id?: string } = {}) {
     return register({ type: 'text', label, value, ...options }, onChange)
@@ -242,6 +247,7 @@ export function bindForms(page: Page, controls: Control[]) {
   } else if (page.kind === 'list' && page.toolbar.some(c => isSubmit(page, c))) {
     for (const c of page.toolbar) c.form = 'toolbar'
   }
+  if (controls.some(c => c.field?.type === 'file' && !c.form)) throw Error('文件字段必须放入表单')
   if (!controls.some(c => c.form)) return
   const submits = new Set(controls.filter(c => isSubmit(page, c)).map(c => c.form))
   for (const c of controls) {

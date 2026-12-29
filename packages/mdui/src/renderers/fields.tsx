@@ -57,6 +57,9 @@ export function DefaultField(props: HumanFieldProps) {
   const { field, value, setValue } = props
   const input = { name: props.name, form: props.form, 'aria-label': field.label, value, required: field.required, title: field.description }
   switch (field.type) {
+    case 'file':
+      return <input type="file" form={props.form} name={props.name} aria-label={field.label} required={field.required}
+        accept={field.accept} disabled={props.disabled || props.readOnly} title={field.description}/>
     case 'boolean': case 'enum': {
       const options = field.type === 'boolean' ? ['true', 'false'] : field.options
       return <select disabled={props.disabled || props.readOnly} {...input} onChange={e => setValue(e.currentTarget.value)}>

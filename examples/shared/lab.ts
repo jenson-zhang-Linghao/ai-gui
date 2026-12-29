@@ -7,14 +7,19 @@ let taskView: string | undefined
 const agentURL = import.meta.env.VITE_AGENT_URL || 'http://127.0.0.1:' + (Number(location.port) + 7)
 type Status = { agent?: AgentStatus; entries: Entry[] }
 
-export async function agentPost(path: 'task' | 'stop' | 'clear', body = {}) {
+export async function agentPost(path: 'task' | 'stop' | 'clear', body = {}, file?: File) {
   if (path === 'task') {
     taskView = currentView()
     body = { ...body, view: taskView, clientId }
   } else taskView = undefined
+  const form = file && new FormData()
+  if (form && file) {
+    form.set('request', JSON.stringify(body))
+    form.set('attachment', file)
+  }
   const response = await fetch(agentURL + '/ai/' + path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(5000), redirect: 'error',
+    method: 'POST', headers: form ? {} : { 'Content-Type': 'application/json' },
+    body: form ?? JSON.stringify(body), signal: AbortSignal.timeout(5000), redirect: 'error',
   }).catch(() => { throw Error('无法连接 Agent 服务，请检查 ' + agentURL) })
   if (!response.ok) throw Error((await response.json()).error || 'Agent 请求失败')
 }
@@ -28,6 +33,16 @@ export function useLab(onError: (message: string) => void) {
     let retry: number | undefined
     function connect() {
       stream = new EventSource(agentURL + '/ai/events?client=' + clientId)
+      stream.addEventListener('download', event => {
+        if (!taskView || taskView !== currentView()) return
+        const { bytes, name } = JSON.parse(event.data)
+        const file = new Blob([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))])
+        const link = document.createElement('a')
+        link.download = name
+        link.href = URL.createObjectURL(file)
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+      })
       stream.addEventListener('page', event => {
         if (!taskView || taskView !== currentView()) return
         const next = JSON.parse(event.data).view

@@ -38,6 +38,38 @@ function fixture() {
   return { app: defineApp({ manifest, initialState: editor.initialState, pages: { '/forms': editor.describe } }), hits }
 }
 
+test('同名字段的草稿按表单隔离，重置只影响指定表单，多个提交按钮共享同一份草稿', async t => {
+  const { app, hits } = fixture()
+  const api = await listen(createMiddleware(app))
+  t.after(api.close)
+  const requests: string[] = []
+  const browser = new MarkdownBrowser({ url: api.origin, trace: r => requests.push(r.body ?? '') })
+  const initial = await browser.open('/forms')
+  assert.throws(() => browser.fill('name', '未指定'), /指定表单名/)
+  assert.throws(() => browser.clear('name'), InvalidSelection)
+  assert.throws(() => browser.fill('city', '杭州', 'search'), InvalidSelection)
+  browser.fill('name', '搜索草稿', 'search')
+  browser.fill('name', '编辑草稿', 'edit')
+  browser.fill('city', '杭州')
+  browser.reset('edit')
+  assert.match(browser.markdown, /关键词 = "搜索草稿"/)
+  assert.doesNotMatch(browser.markdown, /编辑草稿|杭州/)
+  browser.reset('search')
+  assert.equal(browser.markdown, initial)
+  browser.fill('name', '查询甲', 'search')
+  browser.fill('name', '张三', 'edit')
+  browser.fill('city', '上海')
+  await assert.rejects(browser.submit(), InvalidSelection)
+  await assert.rejects(browser.submit(2, { city: '杭州' }), InvalidSelection)
+  assert.equal(requests.length, 2)
+  assert.deepEqual(hits, [])
+  const saved = await browser.execute({ action: 6 })
+  assert.equal(saved.message, '已保存 张三')
+  assert.deepEqual(JSON.parse(requests.at(-1)!).fields, { name: '张三', city: '上海' })
+  assert.deepEqual(hits, ['name', 'city'])
+  assert.doesNotMatch(browser.markdown, /查询甲/)
+})
+
 test('解释器按 submit 选择同名字段，拒绝跨表、裸提交及 click 携带字段，失败不发请求', async t => {
   const { app, hits } = fixture()
   const api = await listen(createMiddleware(app))

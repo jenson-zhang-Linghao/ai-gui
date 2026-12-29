@@ -2,6 +2,14 @@
 
 服务端用一份页面声明生成 HTML 表单和可操作的 Markdown。HTTP 客户端携带页面上下文，服务端按请求恢复状态并运行事件处理函数。
 
+## 从 0.7 升级到 0.8
+
+MDUI 0.8.0 依赖 `@linghao-ai/markdown-browser@0.3.0`。独立运行解释器的应用也请升级到该版本。普通表单沿用原有的 JSON 提交方式。
+
+- 解释器新增本地表单草稿，可用 `fill`、`select`、`clear` 和 `reset` 编辑，再用 `submit` 一次提交。
+- [文件扩展](#文件上传与下载)在显式表单中支持 `file` 字段，沿用 MDL 与 MDSP v0.2 的 `click` 和 `submit`。下载时页面和版本保持不变。
+- 使用 React 入口的 `post` 时，若操作可能触发下载，先检查结果中的 `download`，再读取 `html` 或 `markdown`。
+
 ## 从 0.6 升级到 0.7
 
 HTML 和 MDL 可以分别编写服务端模板，共用同一份业务数据和事件处理函数。原有的通用模板和 `*.ai.mdx` 文件仍可使用。
@@ -215,3 +223,29 @@ return Page({ title: '客户', children: [
 ```
 
 `Form` 可包含 `Section` 和 `Row`，不可嵌套其他表单。每个表单至少声明一个提交操作。`Button` 和 `Action` 用 `submit: true` 声明提交，普通点击不传字段。不同表单的提交操作须能通过业务动作和固定参数唯一定位。自定义 HTML 字段渲染器应将 `form` 属性和字段名一起传给原生输入控件，以支持无脚本提交。
+
+## 文件上传与下载
+
+可选文件扩展复用 `click` 和 `submit`。在表单内用 `Field` 声明文件，在 `Action` 的提交处理器中按业务名读取。普通字段仍通过 `onChange` 写入请求草稿。
+
+```ts
+Form({ name: 'check', children: [
+  Field({ type: 'file', name: 'attachment', label: '订单号文件',
+    required: true, accept: '.txt', maxBytes: 65536 }),
+  Action({ name: 'orders.check', label: '上传并校验', submit: true,
+    async onExecute(files) {
+      const file = files.get('attachment')!
+      const lines = (await file.text()).trim().split(/\r?\n/)
+      if (!lines.every(v => /^\d{1,20}$/.test(v))) throw Error('订单号格式错误')
+      return { state: { ...state, count: lines.length }, message: '已校验' }
+    },
+  }),
+] })
+
+Action({ name: 'orders.template', label: '下载模板', onExecute: () => ({
+  state, message: '订单模板',
+  download: new File(['1001\n1002\n'], '订单模板.txt', { type: 'text/plain' }),
+}) })
+```
+
+`files` 是本次提交的 `ReadonlyMap<string, File>`。每个字段最多选择一个文件。框架检查必填、大小、文件名、声明类型和表单范围，应用负责检查实际内容与业务权限。不要把文件写入页面状态或日志。返回 `download` 时不提交页面变化，适用于普通点击和带表单参数的只读导出。文件示例见 [examples/files/app.ts](https://github.com/jenson-zhang-Linghao/mdui/blob/main/examples/files/app.ts)。

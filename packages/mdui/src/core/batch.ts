@@ -8,7 +8,7 @@ export type Action = number | string | [number | string, number | string]
 export type Session = {
   requireFormSubmission?: boolean
   snapshot: Snapshot
-  execute: (command: string, version: number, source: string, signal?: AbortSignal) => Promise<{ status: number; message: string }>
+  execute: (command: string, version: number, source: string, signal?: AbortSignal) => Promise<{ status: number; message: string; download?: File }>
 }
 export type Receipt = { command: string; message: string; row?: string; legend?: string }
 export const maxActions = 20
@@ -95,6 +95,7 @@ export async function executeBatch(session: Session, version: number, actions: A
       if (!fill) row = markdown.split('\n').find(line => parseLine(line).some(t => t.kind !== 'field' && t.ref === c.ref))?.replace(/\[([^\]]+)\]\((?:click|submit):\d+\)/g, '$1')
     }
     const result = await session.execute(command, version, source, signal)
+    if (result.download) return stop(400, '请单独执行下载操作')
     if (result.status !== 200) return stop(result.status, result.message)
     const legend = row && page.kind === 'list' && page.rows.some(r => r.actions.some(a => command === 'click(' + a.ref + ')'))
       ? page.columns.map(col => col.heading ?? col.label).join(' ') : undefined

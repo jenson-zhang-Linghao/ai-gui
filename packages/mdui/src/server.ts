@@ -1,10 +1,12 @@
+import { fileError, isFile } from './protocol.js'
+import { multipart, TooLarge } from './multipart.js'
 import { randomUUID } from 'node:crypto'
 import { referenceMarkdown, resolveDestination } from './references.js'
 import { changes, contextCodec, rebuild } from './context.js'
 import { escapeData } from './mdx/components.js'
 import { readFile } from 'node:fs/promises'
 import { documentHtml, labSnapshot } from './presentation.js'
-import { continuingRefs, formActions, nativeSubmission, type Submission } from './submission.js'
+import { continuingRefs, formActions, nativeSubmission, validateFiles, type Submission } from './submission.js'
 export { labSnapshot } from './presentation.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Snapshot, Entry, Page } from './model.js'
@@ -55,7 +57,7 @@ export function createSession<S>(app: Application<S>, options: SessionOptions = 
   }
   async function execute(input: string | Submission, version: number, source: string, signal?: AbortSignal) {
     const start = performance.now()
-    const command = typeof input === 'string' ? input : 'submit(' + JSON.stringify(input) + ')'
+    const command = typeof input === 'string' ? input : 'submit(' + JSON.stringify(input, (_, v) => isFile(v) ? '[文件]' : v) + ')'
     let message = ''
     let status = 200
     try {
@@ -72,16 +74,25 @@ export function createSession<S>(app: Application<S>, options: SessionOptions = 
         const view = draft === state ? current : describe(draft)
         if (initial && view !== current && 'ref' in cmd && !sameAction(initial, bindings(view.page), cmd.ref))
           throw Error('控件已变化，请核对当前页面后重新操作')
+        if (cmd.action === 'click') validateFiles(view.page, cmd.ref, cmd.files)
         if (typeof input !== 'string' && cmd.action === 'click') {
           const controls = visibleControls(view.page)
           const button = controls.find(c => c.ref === cmd.ref)
           if (button && isSubmit(view.page, button) && !button.disabled && !button.busy) {
-            const missing = controls.find(c => c.form === button.form && (c.required || c.field?.required) && !c.value?.trim() && !c.disabled && !c.busy)
+            const missing = controls.find(c => c.form === button.form && c.field?.type !== 'file' && (c.required || c.field?.required) && !c.value?.trim() && !c.disabled && !c.busy)
             if (missing) throw Error(missing.label + '为必填项')
           }
         }
         const result = await view.apply(cmd)
         if (signal?.aborted) return { status: 409, message: '任务已停止' }
+        if (result.download) {
+          checkVersion()
+          if (cmd.action !== 'click' || !isFile(result.download)) throw Error('无效的文件响应')
+          const error = fileError(result.download, {})
+          if (error) throw Error(error)
+          // A download is a read-only response. Export filters stay in the request draft.
+          return { status, message: result.message, download: result.download }
+        }
         if (cmd.action !== 'read') {
           checkVersion()
           draft = result.state
@@ -170,8 +181,16 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
       const type = req.headers['content-type']?.split(';')[0]
       native = path === '/ai/ui-action' && type === 'application/x-www-form-urlencoded'
       if (native && req.headers.origin !== 'http://' + req.headers.host) return json({ error: '需要同源表单' }, 403)
-      if (!native && type !== 'application/json') return json({ error: '请使用 application/json' }, 415)
-      try {
+      if (type === 'multipart/form-data' && (path === '/ai/action' || path === '/ai/ui-action')) {
+        try {
+          const parsed = await multipart(req, path === '/ai/ui-action' && req.headers.origin === 'http://' + req.headers.host)
+          data = parsed.data
+          native = parsed.native
+        } catch (error) {
+          return error instanceof TooLarge ? json({ error: '请求过长' }, 413) : json({ error: '文件表单格式错误' }, 400)
+        }
+      } else if (!native && type !== 'application/json') return json({ error: '请使用 application/json' }, 415)
+      else try {
         let body = ''
         req.setEncoding('utf8')
         for await (const chunk of req) {
@@ -305,6 +324,15 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
         : await session.execute(form ? { fields: data.fields === undefined ? {} : data.fields, action: data.action } : data.command,
           data.version, source, request.signal)
       const { status, message } = result
+      if ('download' in result && result.download) {
+        const file = result.download
+        const type = /^[\w.+-]+\/[\w.+-]+$/.test(file.type) ? file.type : 'application/octet-stream'
+        res.writeHead(200, { 'Content-Type': type, 'X-Page-Version': snapshot.version,
+          'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(file.name).replaceAll("'", '%27'),
+          'Content-Length': file.size })
+        res.end(Buffer.from(await file.arrayBuffer()))
+        return
+      }
       token = local?.viewId
       if (path === '/ai/action') {
         const completed = 'receipts' in result && Array.isArray(result.receipts) ? result.receipts.length : Number(status === 200)

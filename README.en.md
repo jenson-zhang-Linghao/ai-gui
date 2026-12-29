@@ -13,6 +13,8 @@ The Agent uses HTTP and Markdown. It needs no graphical browser, DOM access or s
 | [@linghao-ai/mdui](https://www.npmjs.com/package/@linghao-ai/mdui) | Server-side page programs, action handling, HTML and Markdown rendering |
 | [@linghao-ai/markdown-browser](https://www.npmjs.com/package/@linghao-ai/markdown-browser) | Dependency-free interpreter that resolves numbered links and submits business fields |
 
+Run `npm run dev:files` and open the [file demo](http://127.0.0.1:5193/files) to download a template, submit it for validation and export the result. MarkdownBrowser 0.3.0 supports local drafts and file references. MDUI 0.8.0 handles multipart uploads and attachment responses through the existing `submit` and `click` links.
+
 ## Protocol drafts
 
 MDL v0.2 supports `:::form name` blocks ending in `:::`. Each submit link accepts only fields from its own block. The interpreter and server check this independently. The HTTP payload stays the same. See the [two-form example](docs/protocol/mdl.md#31-表单容器).
@@ -98,6 +100,6 @@ npm run pack:framework
 npm run test:package
 ```
 
-The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.2.1.tgz ./linghao-ai-mdui-0.7.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
+The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.3.0.tgz ./linghao-ai-mdui-0.8.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
 
 Use `npm run preview` or `npm run preview:tasks` to serve the builds with the required Node middleware. Static hosting alone cannot run the session and action endpoints.

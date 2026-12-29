@@ -554,3 +554,8 @@ fieldset.dialog-background {border:0; padding:0; margin:0}
 .inline-fill label span {flex:0 1 38%;overflow-wrap:anywhere}
 .inline-fill input,.inline-fill select {min-width:0}
 .inline-fill .actions {justify-content:flex-end;gap:8px}
+
+input[type=file] {padding: 0 8px 0 0; line-height: 33px; overflow: hidden; text-overflow: ellipsis}
+input[type=file]::file-selector-button {background: #f1f5ff; color: var(--blue); height: 100%; padding: 0 12px; margin-right: 10px; border: 0; cursor: pointer}
+.task .task-file {color: var(--blue); padding: 0 8px; min-width: 42px}
+.task-file span {max-width: min(12vw, 150px); overflow: hidden; text-overflow: ellipsis}

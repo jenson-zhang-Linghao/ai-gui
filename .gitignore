@@ -6,6 +6,7 @@ dist/
 examples/*/generated/
 
 dist-tasks/
+dist-files/
 dist-agent/
 packages/mdui/src/mdx/default.generated.js
 ai-gui-*.tgz
