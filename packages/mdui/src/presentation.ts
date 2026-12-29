@@ -24,11 +24,11 @@ function escapeText(value: string) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 }
 
-export function documentHtml(page: Page, html: string, message: string) {
+export function documentHtml(page: Page, html: string, message: string, basePath: string) {
   const title = escapeText(page.pageTitle)
   return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title>' +
-    '<link rel="stylesheet" href="/ai/view.css"></head><body><main class="gui-document">' +
+    '<link rel="stylesheet" href="' + basePath + '/view.css"></head><body><main class="gui-document">' +
     '<header class="toolbar"><h1>' + title + '</h1>' +
     (message ? '<span role="status">' + escapeText(message) + '</span>' : '') +
     '</header>' + html + '</main></body></html>'

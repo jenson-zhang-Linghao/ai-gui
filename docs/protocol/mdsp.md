@@ -14,19 +14,19 @@ sequenceDiagram
     participant B as MDL 解释器
     participant S as MDSP 服务实例
     participant P as 页面程序
-    B->>S: GET /ai/page
+    B->>S: GET /mdui/page
     S->>P: 初始化，运行页面
     P-->>S: 视图与本次请求的处理函数
     S-->>B: MDL 原文与页面版本
     B-->>A: 带数字链接的精简正文
     A->>B: click(4)
-    B->>S: POST /ai/action，user.edit，id=101，版本和 view
+    B->>S: POST /mdui/action，user.edit，id=101，版本和 view
     S->>P: 恢复状态，重建页面，校验并执行编辑
     P-->>S: 编辑页
     S-->>B: 回执与新 MDL
     B-->>A: 姓名字段和保存链接
     A->>B: submit(3, {name: "张三丰"})
-    B->>S: POST /ai/action，user.save，id=101，字段，版本和 view
+    B->>S: POST /mdui/action，user.save，id=101，字段，版本和 view
     S->>P: 重建编辑页，校验字段，执行保存
     P-->>S: 更新后的列表
     S-->>B: 回执与新 MDL
@@ -37,19 +37,19 @@ sequenceDiagram
 
 ## 2. HTTP 交换
 
-解释器配置一个受信任的业务根地址。v0.2 的基础交互只用两个端点，使用 UTF-8 文本和完整页面响应。
+解释器配置受信任的业务根地址和双方约定的接口前缀。下文以 MDUI 当前默认的 `/mdui` 为例，旧实现可以继续约定 `/ai`。替换前缀只改变请求地址，MDL 中的业务路径和 `open("/users")` 等导航参数保持原样。v0.2 的基础交互只用两个端点，使用 UTF-8 文本和完整页面响应。
 
 | 请求 | 用途 | 成功响应 |
 | --- | --- | --- |
-| `GET /ai/page` | 从业务初始页开始 | 完整 MDL 文档 |
-| `POST /ai/action` | 根据当前页面执行一项操作或重读页面 | 单行回执、空行、完整 MDL 文档 |
+| `GET /mdui/page` | 从业务初始页开始 | 完整 MDL 文档 |
+| `POST /mdui/action` | 根据当前页面执行一项操作或重读页面 | 单行回执、空行、完整 MDL 文档 |
 
 基础请求发送 `Accept: text/markdown`，普通 POST 还发送 `Content-Type: application/json`。页面响应包含 `Content-Type: text/markdown; charset=utf-8` 和 `X-Page-Version`。响应头的版本必须与文档位置行一致。含上下文的响应应设置 `Cache-Control: no-store`。解释器不得把业务请求重定向到另一个服务。
 
 ### 2.1 表单提交
 
 ```http
-POST /ai/action HTTP/1.1
+POST /mdui/action HTTP/1.1
 Content-Type: application/json
 Accept: text/markdown
 
@@ -137,10 +137,10 @@ X-Page-Version: 3
 
 ### 2.4 文件传输（可选扩展）
 
-**上传**仍发一次 `POST /ai/action`。有实际文件时，使用 `multipart/form-data`。以下示例省略了部分 HTTP 头，文件内容为两行文本。
+**上传**仍发一次 `POST /mdui/action`。有实际文件时，使用 `multipart/form-data`。以下示例省略了部分 HTTP 头，文件内容为两行文本。
 
 ```http
-POST /ai/action HTTP/1.1
+POST /mdui/action HTTP/1.1
 Content-Type: multipart/form-data; boundary=MDUI
 Accept: text/markdown
 

@@ -14,11 +14,19 @@ The Agent uses HTTP and Markdown. It needs no graphical browser, DOM access or s
 | [@linghao-ai/markdown-browser](https://www.npmjs.com/package/@linghao-ai/markdown-browser) | Dependency-free interpreter that resolves numbered links and submits business fields |
 | [@linghao-ai/mdui-mcp](https://www.npmjs.com/package/@linghao-ai/mdui-mcp) | Stdio server for third-party MCP clients. Each process owns one MarkdownBrowser and one business identity. |
 
-For [MCP access](docs/mcp.md), configure the client to launch `npx -y @linghao-ai/mdui-mcp@0.1.0` over stdio. Set `MDUI_URL` to the business origin, for example `http://127.0.0.1:5173`, and pass an optional bearer token in `MDUI_TOKEN` through the host. Start a separate process for each independent task or user. The first call to `open` with `{}` returns the home page.
+For [MCP access](docs/mcp.md), configure the client to launch `npx -y @linghao-ai/mdui-mcp@0.2.0` over stdio. Set `MDUI_URL` to the business origin, for example `http://127.0.0.1:5173`, and pass an optional bearer token in `MDUI_TOKEN` through the host. Start a separate process for each independent task or user. The first call to `open` with `{}` returns the home page.
+
+The [inventory example](examples/inventory/README.md) uses `build.aiOnly: true` to build a Node module without HTML, React or an MDX compiler. Run `npm run build:inventory`, then `npx mdui serve ./examples/inventory/dist/ai/inventory.mjs`. Run `node examples/inventory/client.mjs` in another terminal to inspect stock and take one item. The local CLI accepts `--port`, `--base-path` and `--context` (a JSON file). Only load trusted modules.
+
+The [CRM example](examples/crm/README.md) builds a Web entry and a single Node module. Run `npm run build:crm` and `npm run start:crm`, then run `node examples/crm/client.mjs` in another terminal to register a customer. The host mounts `examples/crm/dist/ai/crm.mjs` with `createModuleMiddleware` and supplies the MDUI runtime. Only serve `dist/web/` as static files.
 
 Run `npm run dev:files` and open the [file demo](http://127.0.0.1:5193/files) to download a template, submit it for validation and export the result. MarkdownBrowser 0.3.0 supports local drafts and file references. MDUI 0.8.0 handles multipart uploads and attachment responses through the existing `submit` and `click` links.
 
 MarkdownBrowser 0.4.0 supports [per-instance headers and custom fetch](packages/markdown-browser/README.md#自定义请求头和-fetch). MDUI 0.8.1 pins this version.
+
+## Business API prefix
+
+MDUI 0.9.0, MarkdownBrowser 0.5.0 and mdui-mcp 0.2.0 default to `/mdui`. Pass the same `basePath` to the middleware, browser and React client. Set `MDUI_BASE_PATH` for the MCP CLI. To connect to a previous release, explicitly select `/ai`. Only the configured prefix is mounted. Application routes such as `/ai/customers` are available with the default mount.
 
 ## Protocol drafts
 
@@ -72,7 +80,7 @@ node docs/protocol/demo.mjs
 
 Switch from **AI 视图** to **原始 MD** to inspect the raw Markdown and numbered action definitions. The view is collapsed by default. Copy includes the full context.
 
-Open `/ai/view` for the standalone HTML form. It works with JavaScript disabled. Form posts to `/ai/ui-action` return HTML. Agents read `/ai/page` and post to `/ai/action` for Markdown without a connected browser.
+Open `/mdui/view` for the standalone HTML form. It works with JavaScript disabled. Form posts to `/mdui/ui-action` return HTML. Agents read `/mdui/page` and post to `/mdui/action` for Markdown without a connected browser.
 
 The console accepts local commands such as `read()` and `open("/tasks")`. The standalone [MarkdownBrowser](packages/markdown-browser/README.md) owns the current Markdown, references and version. The model sees short links like `[添加](submit:2)`. Calling `browser.submit(2, { title: "Prepare report" })` resolves the number locally and sends one business request, e.g. `{"version":2,"view":"...","action":"task.add","params":{},"fields":{"title":"Prepare report"}}`. The interpreter keeps the view between requests. The model never needs the encrypted context or the definitions.
 
@@ -80,7 +88,7 @@ The console accepts local commands such as `read()` and `open("/tasks")`. The st
 
 The demo starts two Node processes. The browser connects to the business app on 5173 and the Agent on 5180 (5174 and 5181 for tasks). To manage them separately, run `npm run dev:business` and then `npm run dev:agent -- http://127.0.0.1:5173 5180` in another terminal. The Agent owns `/ai/task`, `/ai/stop` and `/ai/status`. The browser reads business snapshots and subscribes to Agent events. Manual operations remain available while the Agent is offline.
 
-Run `npm run build:agent` to create a standalone Node service and CLI in `dist-agent/`. Start the service with `node dist-agent/server.mjs http://127.0.0.1:5173 5180`. Run `node dist-agent/agent.mjs http://127.0.0.1:5173` to read the current Markdown without a model call. With a configured model, append a quoted task to operate one visible link at a time. Both the service and the CLI use only `GET /ai/page` and `POST /ai/action` for business operations.
+Run `npm run build:agent` to create a standalone Node service and CLI in `dist-agent/`. Start the service with `node dist-agent/server.mjs http://127.0.0.1:5173 5180`. Run `node dist-agent/agent.mjs http://127.0.0.1:5173` to read the current Markdown without a model call. With a configured model, append a quoted task to operate one visible link at a time. Both the service and the CLI use only `GET /mdui/page` and `POST /mdui/action` for business operations.
 
 The [shared adapters](examples/shared/adapters) connect Pi Agent to DeepSeek. To enable natural language tasks, set `DEEPSEEK_API_KEY` in the Agent environment before starting the demo. Never commit a key. Model requests send the task, recent action history and Markdown page content to DeepSeek and may incur charges. Manual commands and script playback run locally.
 
@@ -105,6 +113,6 @@ npm run pack:framework
 npm run test:package
 ```
 
-The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.4.0.tgz ./linghao-ai-mdui-0.8.1.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
+The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.5.0.tgz ./linghao-ai-mdui-0.9.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
 
 Use `npm run preview` or `npm run preview:tasks` to serve the builds with the required Node middleware. Static hosting alone cannot run the session and action endpoints.

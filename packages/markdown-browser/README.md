@@ -25,6 +25,10 @@ if (!saved.ok) throw Error(saved.message)
 console.log(saved.page.markdown)
 ```
 
+## 业务接口前缀
+
+从 0.5.0 起，请求默认发送到 `/mdui/page` 和 `/mdui/action`。`url` 只填写 HTTP 或 HTTPS 根地址，`basePath` 与服务端挂载点一致。例如 `new MarkdownBrowser({ url: origin, basePath: '/crm/api' })`。访问 MDUI 0.8.1 等旧服务时显式指定 `basePath: '/ai'`。业务路径保持原样，仍可调用 `browser.open('/users')`。
+
 ## 自定义请求头和 fetch
 
 从 0.4.0 起，每个 `MarkdownBrowser` 可以独立设置 `headers` 和 `fetch`，两项均可省略。接入 CRM 时，可以在创建实例时传入当前用户的访问令牌。
@@ -52,7 +56,7 @@ await browser.open('/customers')
 ```
 
 - `headers` 接受标准 `HeadersInit`，支持对象、键值对数组和 `Headers`。构造时复制，每个请求再单独复制。请求默认使用 `credentials: 'omit'`，登录凭证由宿主通过 Authorization 请求头提供。
-- SDK 对 `/ai/page` 和 `/ai/action` 统一设置 `Accept: text/markdown`，JSON 请求使用 `Content-Type: application/json`。GET 和文件上传时会移除手工指定的 Content-Type，由 Fetch 自动生成 multipart 边界。
+- SDK 对读取和操作接口 统一设置 `Accept: text/markdown`，JSON 请求使用 `Content-Type: application/json`。GET 和文件上传时会移除手工指定的 Content-Type，由 Fetch 自动生成 multipart 边界。
 - `fetch` 默认为 `globalThis.fetch`。需要动态获取凭证时可在回调中更新请求头。请保留原请求的 URL、请求体、取消信号和禁止重定向的设置。SDK 的 `trace` 不记录请求头，不要在自定义回调中输出凭证。
 - 业务服务返回 HTTP 401 或 403 时，SDK 抛出带状态码的错误，不自动重试。切换用户时创建新实例，避免复用上一位用户的页面上下文和草稿。
 

@@ -14,11 +14,11 @@ import { listen } from '../examples/shared/fixture-server'
 const cli = fileURLToPath(new URL('../packages/mdui-mcp/dist/cli.js', import.meta.url))
 const createClient = () => new Client({ name: 'mdui-test', version: '1' })
 
-async function connect(t: TestContext, url: string, token?: string) {
+async function connect(t: TestContext, url: string, token?: string, basePath?: string) {
   const client = createClient()
   const transport = new StdioClientTransport({
     command: process.execPath, args: [cli], stderr: 'pipe',
-    env: { MDUI_URL: url, ...(token && { MDUI_TOKEN: token }) },
+    env: { MDUI_URL: url, ...(token && { MDUI_TOKEN: token }), ...(basePath && { MDUI_BASE_PATH: basePath }) },
   })
   let stderr = ''
   transport.stderr?.on('data', chunk => { stderr += chunk })
@@ -89,8 +89,17 @@ test('stdio 工具发现、认证、表单范围及两份独立的页面和草�
   assert.match(await call(a, 'back'), /# 功能菜单/)
 })
 
+test('stdio 由宿主指定业务接口前缀，工具只传业务路径', async t => {
+  const api = await listen(createMiddleware(commerce, { basePath: '/crm/api' }))
+  t.after(api.close)
+  const client = await connect(t, api.origin, undefined, '/crm/api/')
+  assert.match(await call(client, 'open', { path: '/users' }), /101 张三/)
+  assert.match(await call(client, 'click', { ref: 4 }), /编辑用户/)
+})
+
 test('stdio 未授权或无权限时只返回状态提示，拒绝不合法的启动配置', async t => {
   for (const env of [{}, { MDUI_URL: 'https://credential-a@example.org' },
+    { MDUI_URL: 'https://example.org', MDUI_BASE_PATH: '//credential-host' },
     { MDUI_URL: 'https://example.org', MDUI_TOKEN: 'credential-x\nextra' }]) {
     const child = spawnSync(process.execPath, [cli], { env, encoding: 'utf8', timeout: 5000 })
     assert.equal(child.status, 1)

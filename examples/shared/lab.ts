@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import type { AgentStatus, Entry } from '@linghao-ai/mdui'
 import { acceptView, currentView, post, useGuiSession } from '@linghao-ai/mdui/react'
 
+export const basePath: string = import.meta.env.MDUI_BASE_PATH
 const clientId = crypto.randomUUID()
 let taskView: string | undefined
 const agentURL = import.meta.env.VITE_AGENT_URL || 'http://127.0.0.1:' + (Number(location.port) + 7)
@@ -9,7 +10,7 @@ type Status = { agent?: AgentStatus; entries: Entry[] }
 
 export async function agentPost(path: 'task' | 'stop' | 'clear', body = {}, file?: File) {
   if (path === 'task') {
-    taskView = currentView()
+    taskView = currentView(basePath)
     body = { ...body, view: taskView, clientId }
   } else taskView = undefined
   const form = file && new FormData()
@@ -26,7 +27,7 @@ export async function agentPost(path: 'task' | 'stop' | 'clear', body = {}, file
 
 // Only the browser joins the business snapshot with the independent task stream.
 export function useLab(onError: (message: string) => void) {
-  const gui = useGuiSession(onError)
+  const gui = useGuiSession(onError, { basePath })
   const [status, setStatus] = useState<Status>()
   useEffect(() => {
     let stream: EventSource
@@ -34,7 +35,7 @@ export function useLab(onError: (message: string) => void) {
     function connect() {
       stream = new EventSource(agentURL + '/ai/events?client=' + clientId)
       stream.addEventListener('download', event => {
-        if (!taskView || taskView !== currentView()) return
+        if (!taskView || taskView !== currentView(basePath)) return
         const { bytes, name } = JSON.parse(event.data)
         const file = new Blob([Uint8Array.from(atob(bytes), c => c.charCodeAt(0))])
         const link = document.createElement('a')
@@ -44,9 +45,9 @@ export function useLab(onError: (message: string) => void) {
         setTimeout(() => URL.revokeObjectURL(link.href), 30000)
       })
       stream.addEventListener('page', event => {
-        if (!taskView || taskView !== currentView()) return
+        if (!taskView || taskView !== currentView(basePath)) return
         const next = JSON.parse(event.data).view
-        acceptView(next, taskView)
+        acceptView(next, taskView, basePath)
         taskView = next
       })
       stream.onmessage = event => setStatus(JSON.parse(event.data))
@@ -79,7 +80,7 @@ export function useLab(onError: (message: string) => void) {
   }
   async function clear(path: 'clear' | 'reset') {
     if (status) await agentPost('clear')
-    await post(path)
+    await post(path, {}, { basePath })
   }
   return { ...gui, snapshot, dispatch, clear, agentConnected: !!status }
 }

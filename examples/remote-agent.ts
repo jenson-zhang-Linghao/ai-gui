@@ -5,9 +5,10 @@ import { MarkdownBrowser } from '@linghao-ai/markdown-browser'
 async function main() {
   const [, , origin, ...args] = process.argv
   if (!origin) throw Error('用法：node agent.mjs <业务服务 URL> [任务]')
+  const basePath = process.env.MDUI_BASE_PATH
   const task = args.join(' ').trim()
   if (!task) {
-    const browser = new MarkdownBrowser({ url: origin })
+    const browser = new MarkdownBrowser({ url: origin, basePath })
     console.log(await browser.read())
     return
   }
@@ -16,7 +17,7 @@ async function main() {
   })
   if (!agent.status.ready) throw Error('请配置 DEEPSEEK_API_KEY')
   process.once('SIGINT', () => agent.stop())
-  await agent.run(task)
+  await agent.run(task, { basePath })
   if (agent.status.outcome === 'error') process.exitCode = 1
 }
 main().catch(error => {

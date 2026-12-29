@@ -8,10 +8,12 @@ Agent 的 MCP 客户端
     ▼
 mdui-mcp 子进程
     └── MarkdownBrowser（当前页、引用表、草稿、文件）
-            │ MDSP · GET /ai/page、POST /ai/action
+            │ MDSP · GET /mdui/page、POST /mdui/action
             ▼
         MDUI 业务服务
 ```
+
+业务根地址和前缀由宿主设置。例如 MDUI 挂载在 `https://crm.example.com/api/v2` 时，设置 `MDUI_URL=https://crm.example.com` 和 `MDUI_BASE_PATH=/api/v2`。默认前缀为 `/mdui`。连接 MDUI 0.8.1 时设置 `MDUI_BASE_PATH=/ai`。工具参数只传业务路径。
 
 ## 本地试用
 

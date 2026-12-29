@@ -5,7 +5,7 @@ import type { PageRequest } from '@linghao-ai/mdui'
 import { AgentView, Console } from '@linghao-ai/mdui/devtools'
 import { ServerView } from '@linghao-ai/mdui/react'
 import { AgentPrompt, AgentUsage } from '../shared/agent-ui'
-import { useLab, agentPost } from '../shared/lab'
+import { useLab, agentPost, basePath } from '../shared/lab'
 import './style.css'
 
 const examples = ['下载订单模板', '校验我提供的附件，导出标题为“今日订单”的报告', '下载订单模板，再用该模板校验订单号']
@@ -36,7 +36,7 @@ function Files() {
     <nav><div className="wrap">
       <img src="/mark.svg" alt="" width="34"/><strong>MDUI</strong><span className="brand-label">文件实验台</span>
       <span className={'sync' + (connected ? '' : ' offline')}>{connected ? '实时同步' : '重新连接中'}</span>
-      <a className="guide" href="/ai/view" target="_blank" rel="noreferrer">原生 HTML</a>
+      <a className="guide" href={basePath + '/view'} target="_blank" rel="noreferrer">原生 HTML</a>
     </div></nav>
     <main className="wrap">
       <div className="toolbar"><h1>{snapshot.pageTitle}</h1><code>{snapshot.path}</code>
@@ -47,7 +47,7 @@ function Files() {
       <div className="workspace">
         <section className="panel human">
           <header><Monitor className="blue"/><h2>人类视图</h2></header>
-          <ServerView send={send} hover={hover} onHover={setHover}/>
+          <ServerView basePath={basePath} send={send} hover={hover} onHover={setHover}/>
         </section>
         <section className="panel ai">
           <AgentView snapshot={snapshot} send={send} hover={hover} onHover={setHover} expand={null} notify={notify}>

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const cwd = mkdtempSync(join(tmpdir(), 'mdui-consumer-'))
+const host = mkdtempSync(join(tmpdir(), 'mdui-host-'))
 const run = (command, args) => execFileSync(command, args, { cwd, stdio: 'inherit' })
 const write = (name, text) => writeFileSync(join(cwd, name), text)
 const install = (...specs) => run('npm', ['install', '--ignore-scripts', '--prefer-offline', '--no-audit', '--no-fund', ...specs])
@@ -39,7 +40,9 @@ try {
   assert.deepEqual(readdirSync(join(cwd, 'node_modules')).filter(name => !name.startsWith('.')), ['@linghao-ai'])
   assert.deepEqual(readdirSync(join(cwd, 'node_modules/@linghao-ai')).sort(), ['markdown-browser', 'mdui'])
   const pkg = join(cwd, 'node_modules/@linghao-ai/mdui')
-  assert.deepEqual(readdirSync(pkg).sort(), ['README.md', 'dist', 'package.json'])
+  assert.deepEqual(readdirSync(pkg).sort(), ['README.md', 'bin', 'dist', 'package.json'])
+  const help = execFileSync('npx', ['--offline', 'mdui', 'serve', '--help'], { cwd, encoding: 'utf8' })
+  assert.match(help, /mdui serve/)
   const examples = readFileSync(join(pkg, 'README.md'), 'utf8').split('```js\n').slice(1).map(s => s.split('```')[0])
   const [example, tree, fields] = examples
   write('core.mjs', example + `
@@ -72,8 +75,24 @@ try {
   run(process.execPath, ['fields.mjs'])
   console.log('✓ Core, tree, semantic fields and server run in plain Node without optional dependencies')
 
+  // Keep a host with only the two installed runtime packages, outside the build tree.
+  cpSync(join(cwd, 'node_modules'), join(host, 'node_modules'), { recursive: true })
   const { devDependencies } = JSON.parse(readFileSync('packages/mdui/package.json', 'utf8'))
-  install(...Object.entries(devDependencies).filter(([name]) => name !== 'typescript').map(([name, version]) => name + '@' + version))
+  install('vite@' + devDependencies.vite, '@types/node@' + devDependencies['@types/node'])
+  for (const file of ['src', 'vite.config.ts', 'tsconfig.json'])
+    cpSync(join('examples/inventory', file), join(cwd, 'inventory', file), { recursive: true })
+  run(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--noEmit', '-p', 'inventory'])
+  run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', 'inventory'])
+  assert.deepEqual(readdirSync(join(cwd, 'inventory/dist/ai')), ['inventory.mjs'])
+  cpSync(join(cwd, 'inventory/dist/ai/inventory.mjs'), join(host, 'inventory.mjs'))
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { createModuleMiddleware } from '@linghao-ai/mdui/server'
+    import inventory from './inventory.mjs'
+    createModuleMiddleware(inventory)
+  `], { cwd: host, stdio: 'inherit' })
+  console.log('✓ npx mdui and AI-only inventory build work without React or the MDX compiler')
+  install(...Object.entries(devDependencies).filter(([name]) => !['typescript', 'vite', '@types/node'].includes(name))
+    .map(([name, version]) => name + '@' + version))
   write('client.ts', `
     import { defineRoutes, defineComponent } from '@linghao-ai/mdui'
     import { createHuman } from '@linghao-ai/mdui/react'
@@ -134,6 +153,25 @@ try {
   `)
   run(process.execPath, ['build.mjs'])
   console.log('✓ TypeScript, React, devtools, MDX, CSS and Vite work from the tarball')
+  for (const file of ['src', 'vite.config.ts', 'host.mjs', 'index.html', 'tsconfig.json'])
+    cpSync(join('examples/crm', file), join(cwd, 'crm', file), { recursive: true })
+  run(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--noEmit', '-p', 'crm'])
+  run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', 'crm'])
+  cpSync(join(cwd, 'crm/dist/ai/crm.mjs'), join(host, 'crm.mjs'))
+  writeFileSync(join(host, 'test.mjs'), `
+    import assert from 'node:assert/strict'
+    import { createSession } from '@linghao-ai/mdui/server'
+    import crm from './crm.mjs'
+    assert.equal(crm.code, 'crm')
+    assert.equal(crm.runtimeVersion, '1')
+    const session = createSession(crm.createApp({ company: '独立宿主', customers: [] }))
+    assert.match(session.snapshot.markdown, /独立宿主.*客户管理/)
+    assert.match(session.snapshot.markdown, /选择客户登记/)
+    assert.equal((await session.execute('open("/customers")', 1, '测试')).status, 200)
+  `)
+  execFileSync(process.execPath, ['test.mjs'], { cwd: host, stdio: 'inherit' })
+  console.log('✓ Packed Vite plugin builds CRM for a Node host without Vite, MDX, React or source files')
 } finally {
+  rmSync(host, { recursive: true, force: true })
   rmSync(cwd, { recursive: true, force: true })
 }

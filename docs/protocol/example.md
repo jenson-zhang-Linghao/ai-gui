@@ -7,7 +7,7 @@
 ## 1. 读取初始页
 
 ```http
-GET /ai/page HTTP/1.1
+GET /mdui/page HTTP/1.1
 Accept: text/markdown
 ```
 
@@ -38,7 +38,7 @@ X-Page-Version: 1
 Agent 选择 `click(4)`。解释器查阅第 4 条引用，将动作和目标发送到固定的业务接口。
 
 ```http
-POST /ai/action HTTP/1.1
+POST /mdui/action HTTP/1.1
 Content-Type: application/json
 Accept: text/markdown
 
@@ -81,7 +81,7 @@ X-Page-Version: 2
 为演示失败分支，先提交 `submit(3, { name: "" })`。后端校验必填字段，保留已提交的业务状态，返回带错误回执的编辑页。
 
 ```http
-POST /ai/action HTTP/1.1
+POST /mdui/action HTTP/1.1
 Content-Type: application/json
 Accept: text/markdown
 
@@ -112,7 +112,7 @@ X-Page-Version: 2
 Agent 选择 `submit(3, { name: "张三丰" })`。版本仍为 2，解释器使用最新响应中的 `ctx_retry`。输入和保存一次发送。提交的字段来自 `edit`，请求不携带表单名。
 
 ```http
-POST /ai/action HTTP/1.1
+POST /mdui/action HTTP/1.1
 Content-Type: application/json
 Accept: text/markdown
 

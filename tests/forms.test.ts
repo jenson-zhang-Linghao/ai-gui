@@ -101,8 +101,8 @@ test('解释器按 submit 选择同名字段，拒绝跨表、裸提交及 click
 test('服务端独立校验范围，伪造表单、漏传动作、跨表混填在任何处理函数前失败', async () => {
   const { app, hits } = fixture()
   const request = client(createMiddleware(app))
-  await request('/ai/action', { version: 1, command: 'open("/forms")' })
-  const { view } = parseReferences(await (await request('/ai/page')).text())
+  await request('/mdui/action', { version: 1, command: 'open("/forms")' })
+  const { view } = parseReferences(await (await request('/mdui/page')).text())
   const find = { version: 2, view, action: 'find', params: {}, fields: { name: '查询' } }
   const invalid = [
     { ...find, form: 'edit' }, { ...find, fields: { name: '查询', city: '' } },
@@ -110,13 +110,13 @@ test('服务端独立校验范围，伪造表单、漏传动作、跨表混填�
     { version: 2, view, actions: ['保存'] },
     { version: 2, view, fields: find.fields }, { ...find, fields: { other: 1 } },
   ]
-  for (const body of invalid) assert.equal((await request('/ai/action', body)).status, 400)
-  const html = await (await request('/ai/view')).text()
+  for (const body of invalid) assert.equal((await request('/mdui/action', body)).status, 400)
+  const html = await (await request('/mdui/view')).text()
   assert.match(html, /form="gui-form-search"[^>]*name="fields\.name"/)
   assert.match(html, /form="gui-form-edit"[^>]*name="fields\.name"/)
-  assert.equal((await request('/ai/ui-action', 'version=2&command=click(2)&fields.city=A')).status, 400)
+  assert.equal((await request('/mdui/ui-action', 'version=2&command=click(2)&fields.city=A')).status, 400)
   assert.deepEqual(hits, [])
-  assert.equal((await request('/ai/action', find)).status, 200)
+  assert.equal((await request('/mdui/action', find)).status, 200)
   assert.deepEqual(hits, ['query'])
 })
 
@@ -136,8 +136,8 @@ test('拒绝嵌套、重名、缺少提交、未闭合及混用隐式作用域�
 
 test('订单商品选择器的搜索与确认选择分开提交，搜索结果按新页面重新解析', async () => {
   const request = client(createMiddleware(commerce))
-  await request('/ai/action', { version: 1, actions: ['新增订单', '选择商品'] })
-  const raw = await (await request('/ai/page')).text()
+  await request('/mdui/action', { version: 1, actions: ['新增订单', '选择商品'] })
+  const raw = await (await request('/mdui/page')).text()
   const { markdown } = parseReferences(raw)
   assert.match(markdown, /:::form search\n.*query:search.*搜索.*submit:\d+.*\n:::\n:::form selection/)
   const search = Number(markdown.match(/\[搜索\]\(submit:(\d+)\)/)?.[1])
@@ -145,8 +145,8 @@ test('订单商品选择器的搜索与确认选择分开提交，搜索结果�
   assert.throws(() => prepareAction(raw, 3, { action: save, fields: { query: '键盘' } }), InvalidSelection)
   assert.throws(() => prepareAction(raw, 3, { fields: { query: '键盘' } }), InvalidSelection)
   const find = prepareAction(raw, 3, { action: search, fields: { query: '键盘' } })
-  assert.equal((await request('/ai/action', { ...find, fields: { 'quantity.1': 1 } })).status, 400)
-  const response = await request('/ai/action', find)
+  assert.equal((await request('/mdui/action', { ...find, fields: { 'quantity.1': 1 } })).status, 400)
+  const response = await request('/mdui/action', find)
   assert.equal(response.status, 200)
   const filtered = await response.text()
   assert.match(filtered, /机械键盘/)

@@ -81,11 +81,11 @@ return {
 
 ## 服务端渲染
 
-服务端根据当前版本生成 HTML 和 Markdown。浏览器只显示结果、提交操作。订单实验台的 `view=iframe` 和 `view=single` 选项只改变 HTML 所在的容器。独立业务页 `/ai/view` 支持原生表单提交。
+服务端根据当前版本生成 HTML 和 Markdown。浏览器只显示结果、提交操作。订单实验台的 `view=iframe` 和 `view=single` 选项只改变 HTML 所在的容器。独立业务页 `/mdui/view` 支持原生表单提交。
 
 MDX 组件先生成带编号的正文，例如 `[保存](submit:3)`。服务端输出 MDL 时将它写成 `[保存][3]`，并在文末追加定义，例如 `[3]: action:user.save?id=101 "submit"`。模板作者无需手写查询串或维护编号表。
 
-Pi Agent 通过 MarkdownBrowser 调用 `/ai/page` 和 `/ai/action`，可在没有浏览器连接时运行。实验台「原始 MD」展示带引用定义的服务端原文，「AI 视图」展示解释后的完整正文，控制台的「调用明细」展示实际提供给模型的全量、增量或回执。确认页强制使用全量。
+Pi Agent 通过 MarkdownBrowser 调用 `/mdui/page` 和 `/mdui/action`，可在没有浏览器连接时运行。实验台「原始 MD」展示带引用定义的服务端原文，「AI 视图」展示解释后的完整正文，控制台的「调用明细」展示实际提供给模型的全量、增量或回执。确认页强制使用全量。
 
 ## 验证
 

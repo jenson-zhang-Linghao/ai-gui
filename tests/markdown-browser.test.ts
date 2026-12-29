@@ -234,8 +234,8 @@ test('每个实例复制请求头，自定义 fetch 覆盖读取、导航和提�
   assert.ok(result.ok)
   assert.equal(steps, 3)
   assert.deepEqual(seen.sort(), [
-    'GET /ai/page Bearer secret-A 1', 'GET /ai/page Bearer secret-B ',
-    'POST /ai/action Bearer secret-A 2', 'POST /ai/action Bearer secret-A 3',
+    'GET /mdui/page Bearer secret-A 1', 'GET /mdui/page Bearer secret-B ',
+    'POST /mdui/action Bearer secret-A 2', 'POST /mdui/action Bearer secret-A 3',
   ])
   assert.equal(input.get('accept'), 'text/plain')
   assert.equal(input.has('x-step'), false)

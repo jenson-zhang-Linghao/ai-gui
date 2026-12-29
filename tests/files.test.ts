@@ -81,7 +81,7 @@ test('伪造 multipart 和 JSON 不能绕过服务端的类型、必填、大小
   const browser = new MarkdownBrowser({ url: api.origin, onView: v => view = v })
   await browser.open('/files')
   const base = { version: 2, view, action: 'orders.check', params: {}, fields: {} }
-  const post = (body: FormData | string) => fetch(api.origin + '/ai/action', {
+  const post = (body: FormData | string) => fetch(api.origin + '/mdui/action', {
     method: 'POST', body, headers: typeof body === 'string' ? { 'Content-Type': 'application/json' } : {},
   })
   for (const fields of [{}, { attachment: 'file_1' }, { attachment: {} }])
@@ -105,10 +105,10 @@ test('伪造 multipart 和 JSON 不能绕过服务端的类型、必填、大小
 test('HTML 原生 multipart 与 MDL 共用提交处理器，下载使用 attachment 响应', async t => {
   const api = await listen(createMiddleware(filesApp))
   t.after(api.close)
-  const response = await fetch(api.origin + '/ai/action', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  const response = await fetch(api.origin + '/mdui/action', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ version: 1, command: 'open("/files")' }) })
   const { view } = parseReferences((await response.text()).split('\n').slice(2).join('\n'))
-  const html = await (await fetch(api.origin + '/ai/view', { headers: { 'X-AI-View': view! } })).text()
+  const html = await (await fetch(api.origin + '/mdui/view', { headers: { 'X-AI-View': view! } })).text()
   assert.match(html, /type="file"/)
   assert.match(html, /id="gui-form-check"[^>]+encType="multipart\/form-data"/i)
   const body = new FormData()
@@ -116,10 +116,10 @@ test('HTML 原生 multipart 与 MDL 共用提交处理器，下载使用 attachm
   body.set('version', '2')
   body.set('command', 'click(3)')
   body.set('fields.attachment', file('9999'))
-  const submit = await fetch(api.origin + '/ai/ui-action', { method: 'POST', headers: { Origin: api.origin }, body })
+  const submit = await fetch(api.origin + '/mdui/ui-action', { method: 'POST', headers: { Origin: api.origin }, body })
   assert.equal(submit.status, 200)
   assert.match(await submit.text(), /已校验 1 个订单号/)
-  const download = await fetch(api.origin + '/ai/ui-action', { method: 'POST', headers: { Origin: api.origin },
+  const download = await fetch(api.origin + '/mdui/ui-action', { method: 'POST', headers: { Origin: api.origin },
     body: new URLSearchParams({ version: '2', view: view!, command: 'click(1)' }) })
   assert.match(download.headers.get('Content-Disposition')!, /^attachment;/)
   assert.equal(await download.text(), '1001\n1002\n')

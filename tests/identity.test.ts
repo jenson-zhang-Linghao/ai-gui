@@ -49,7 +49,7 @@ function dynamicForm() {
 test('排队的取消按钮不能在表单扩展后变成提交，连续输入仍可执行', async t => {
   const { app, hits } = dynamicForm()
   const request = client(createMiddleware(app))
-  await request('/ai/ui-action', { command: 'open("/edit")', version: 1 })
+  await request('/mdui/ui-action', { command: 'open("/edit")', version: 1 })
   const original = { version: 2 }
   const requests: string[] = []
   t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {

@@ -1,0 +1,19 @@
+{
+  "name": "mdui-inventory-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "mdui serve dist/ai/inventory.mjs",
+    "demo": "node client.mjs"
+  },
+  "dependencies": {
+    "@linghao-ai/mdui": "0.9.0",
+    "@linghao-ai/markdown-browser": "0.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.2"
+  }
+}

@@ -22,6 +22,10 @@ Agent 通过 HTTP 读写页面，无需启动 Chrome、解析 DOM 或操作屏�
 
 项目将页面语言和服务端处理分别写成两份 **v0.2 协议草案**。借用 Web 的分工来理解，**[MDL](docs/protocol/mdl.md)** 像 HTML，描述页面内容、输入字段与链接。**[MDSP](docs/protocol/mdsp.md)** 像 JSP，规定服务端如何重建页面、处理提交并生成下一页。两者之间使用 HTTP 交换 Markdown 和 JSON。[可选文件扩展](docs/protocol/mdsp.md#24-文件传输可选扩展)支持表单上传和附件下载，继续使用 `click` 和 `submit`。
 
+## 业务接口前缀
+
+当前源码默认使用 `/mdui`，例如 `GET /mdui/page` 和 `POST /mdui/action`。业务路由可以使用 `/ai/customers`、`/menu` 或 `/page`。接入旧服务时将客户端的 `basePath` 设为 `/ai`，MCP 使用 `MDUI_BASE_PATH=/ai`。详见[自定义前缀和升级说明](docs/framework.md#业务接口前缀)。
+
 ## 本地启动
 
 建议使用 Node.js 22.19+ 或 24+。手动操作和规则脚本都能在没有模型密钥的情况下运行。
@@ -45,10 +49,12 @@ npm run dev
 
 | 想试什么 | 运行方式 |
 | --- | --- |
+| 纯 AI 应用和 CLI 预览 | 运行 `npm run build:inventory` 和 `npx mdui serve ./examples/inventory/dist/ai/inventory.mjs`，另开终端运行 `node examples/inventory/client.mjs`。[库存盘点示例](examples/inventory/README.md) |
+| 打包并独立运行第三方应用 | 运行 `npm run build:crm` 和 `npm run start:crm`，打开[客户管理](http://127.0.0.1:5194/ai/crm/view)。[CRM 示例](examples/crm/README.md) · [模块规范](docs/framework.md#第三方应用模块) |
 | 无浏览器、无模型的端到端示例 | 在仓库运行 `npm run build:framework` 和 `node docs/protocol/demo.mjs`。脚本在本机临时端口启动服务，读取台灯状态、切换并断言结果 |
 | 上传文件、下载模板和带参数导出 | 运行 `npm run dev:files`，打开[文件实验台](http://127.0.0.1:5193/files)。[服务端源码](examples/files/app.ts) · [解释器用法](packages/markdown-browser/README.md#文件传输) |
 | 待办、日期字段和自定义渲染 | 运行 `npm run dev:tasks`，打开[待办工作台](http://127.0.0.1:5174/tasks) |
-| 纯 HTML 表单 | 订单服务启动后打开 [HTML 业务页](http://127.0.0.1:5173/ai/view)，关闭 JavaScript 也可提交 |
+| 纯 HTML 表单 | 订单服务启动后打开 [HTML 业务页](http://127.0.0.1:5173/mdui/view)，关闭 JavaScript 也可提交 |
 | 自然语言任务 | 在 Agent 进程配置 `DEEPSEEK_API_KEY`。[查看进程、任务接口与用量说明](docs/playground.md#pi-agent-与-deepseek) |
 
 自然语言任务会将用户指令、页面正文和简短历史发送给模型服务，可能产生费用。请使用模拟数据。
@@ -85,7 +91,7 @@ npm run dev
 :::
 ```
 
-**③ Agent 选择编号和字段，解释器发送 `POST /ai/action`**
+**③ Agent 选择编号和字段，解释器发送 `POST /mdui/action`**
 
 ```json
 {
@@ -111,7 +117,7 @@ npm run dev
 | --- | --- |
 | [@linghao-ai/markdown-browser](https://www.npmjs.com/package/@linghao-ai/markdown-browser) | 已有兼容的业务服务，只需客户端解释器。零运行时依赖 |
 | [@linghao-ai/mdui](https://www.npmjs.com/package/@linghao-ai/mdui) | 编写页面、挂载服务端中间件。按需添加 React HTML 渲染、MDX 模板或调试面板 |
-| [@linghao-ai/mdui-mcp](https://www.npmjs.com/package/@linghao-ai/mdui-mcp) | 使用 `npx -y @linghao-ai/mdui-mcp@0.1.0` 启动 stdio 服务，支持[按会话配置认证](packages/mdui-mcp/README.md) |
+| [@linghao-ai/mdui-mcp](https://www.npmjs.com/package/@linghao-ai/mdui-mcp) | 使用 `npx -y @linghao-ai/mdui-mcp@0.2.0` 启动 stdio 服务，支持[按会话配置认证](packages/mdui-mcp/README.md) |
 
 连接运行中的订单演示，先执行 `npm install @linghao-ai/markdown-browser`，将以下代码保存为 `client.mjs`，运行 `node client.mjs`。
 

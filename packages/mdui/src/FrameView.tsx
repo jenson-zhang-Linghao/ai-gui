@@ -1,6 +1,6 @@
 import type { PageRequest } from './protocol.js'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createPageActions, observeView } from './browser-session.js'
+import { type ClientOptions, createPageActions, observeView } from './browser-session.js'
 import type { PageView } from './presentation.js'
 
 function control(node: EventTarget | null) {
@@ -134,7 +134,7 @@ function ViewMarkup({ view, send, hover, onHover }: Props) {
 }
 
 // Only a mounted human view subscribes to HTML, including in single-page mode.
-export function ServerView({ view, fetch: request, ...props }: Omit<Props, 'view'> & { view?: PageView; fetch?: typeof fetch }) {
+export function ServerView({ view, fetch: request, basePath, ...props }: Omit<Props, 'view'> & { view?: PageView } & ClientOptions) {
   const [live, setLive] = useState<PageView>()
   const [offline, setOffline] = useState(false)
   useEffect(() => {
@@ -142,24 +142,24 @@ export function ServerView({ view, fetch: request, ...props }: Omit<Props, 'view
     return observeView('view-events', data => {
       setLive(data)
       setOffline(false)
-    }, () => setOffline(true), request)
-  }, [view, request])
+    }, () => setOffline(true), { fetch: request, basePath })
+  }, [view, request, basePath])
   const current = view ?? live
   if (!view && offline) return <p className="empty">正在重新连接业务页面…</p>
   if (!current) return <p className="empty">正在加载业务页面…</p>
   return <ViewMarkup view={current} {...props}/>
 }
 
-export function FrameView({ fetch: request }: { fetch?: typeof fetch } = {}) {
+export function FrameView({ fetch: request, basePath }: ClientOptions = {}) {
   const [message, setMessage] = useState('')
-  const actions = useMemo(() => createPageActions(request), [request])
+  const actions = useMemo(() => createPageActions({ fetch: request, basePath }), [request, basePath])
   async function send(command: PageRequest, source: string, version: number) {
     setMessage('')
     try { await actions.send(command, { version }, source) }
     catch (error) { setMessage((error as Error).message) }
   }
   return <main className="iframe-document">
-    <ServerView send={send} fetch={request}/>
+    <ServerView send={send} fetch={request} basePath={basePath}/>
     {message && <div className="toast" role="status">{message}</div>}
   </main>
 }

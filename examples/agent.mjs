@@ -5,7 +5,7 @@ const [id = '101', intent = '查询'] = process.argv.slice(2)
 if (!/^\d+$/.test(id) || !['查询', '禁用', '启用'].includes(intent)) {
   throw Error('用法：node examples/agent.mjs 101 查询|禁用|启用')
 }
-const browser = new MarkdownBrowser({ url: 'http://127.0.0.1:' + (process.env.PORT || 5173) })
+const browser = new MarkdownBrowser({ basePath: process.env.MDUI_BASE_PATH, url: 'http://127.0.0.1:' + (process.env.PORT || 5173) })
 
 async function run(operation) {
   const receipt = await operation

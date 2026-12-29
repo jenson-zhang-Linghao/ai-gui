@@ -13,6 +13,7 @@ const html = createHtmlRenderer(createHuman({
   trees: { '/plan': PlanHtml },
   fields: { date: PlannedDate },
 }))
-export const middleware = () => createMiddleware(tasks, {
+export const middleware = (basePath?: string) => createMiddleware(tasks, {
+  basePath,
   html,
 })

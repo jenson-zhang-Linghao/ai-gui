@@ -48,7 +48,7 @@ test('无存储轮询两个独立业务进程，模型只收短编号，页面�
     res.end(await response.text())
   })
   t.after(proxy.close)
-  const initial = parseReferences(await (await fetch(proxy.origin + '/ai/page')).text())
+  const initial = parseReferences(await (await fetch(proxy.origin + '/mdui/page')).text())
   assert(initial.view)
   const prompts: string[] = []
   const service = await listen(createAgentService(proxy.origin, (origin, events) =>
@@ -97,10 +97,10 @@ test('无存储轮询两个独立业务进程，模型只收短编号，页面�
   ])
   // A newly started replica can render this client's result, without any prior requests.
   const fresh = await worker(t, key)
-  const result = await fetch(fresh + '/ai/page', { headers: { 'X-AI-View': pages.at(-1) } })
+  const result = await fetch(fresh + '/mdui/page', { headers: { 'X-AI-View': pages.at(-1) } })
   assert.match(await result.text(), /101 张三丰 管理员/)
   for (const origin of origins) {
-    assert.match(await (await fetch(origin + '/ai/page')).text(), /^# 功能菜单/)
+    assert.match(await (await fetch(origin + '/mdui/page')).text(), /^# 功能菜单/)
   }
 })
 
@@ -108,7 +108,7 @@ test('两个相同版本的筛选页不会按位置串行，错配、篡改、�
   const contextKey = randomBytes(32).toString('base64url')
   const run = () => client(createMiddleware(commerce, { contextKey }))
   async function users(name: string) {
-    const r = await run()('/ai/action', { version: 1, actions: ['用户管理', ['搜索姓名或 ID', name]] })
+    const r = await run()('/mdui/action', { version: 1, actions: ['用户管理', ['搜索姓名或 ID', name]] })
     assert.equal(r.status, 200)
     return parseReferences((await r.text()).split('\n\n').slice(1).join('\n\n'))
   }
@@ -117,7 +117,7 @@ test('两个相同版本的筛选页不会按位置串行，错配、篡改、�
   assert.equal(edit.params.id, '101')
   assert.equal(resolveReference(b, 4, 'click').params.id, '102')
   const data = { version: 3, view: a.view, ...edit }
-  const path = '/ai/action'
+  const path = '/mdui/action'
   assert.match(await (await run()(path, data)).text(), /正在编辑 张三/)
   assert.equal((await run()(path, { ...data, view: b.view })).status, 409)
   assert.equal((await run()(path, { ...data, view: 'bad' + data.view })).status, 409)

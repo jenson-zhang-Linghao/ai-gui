@@ -65,7 +65,7 @@ text{font-family:"Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft Ya
 <rect x="1124" y="287" width="85" height="32" rx="8" fill="#E2F5F0" stroke="none" stroke-width="1.4"/>
 <text x="1166.5" y="309" font-size="17" font-weight="650" fill="#007966" text-anchor="middle" xml:space="preserve">实例 A</text>
 <text x="1224" y="311" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">打开编辑页</text>
-<text x="1124" y="349" font-size="19" font-weight="600" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">POST /ai/action</text>
+<text x="1124" y="349" font-size="19" font-weight="600" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">POST /mdui/action</text>
 <text x="1124" y="378" font-size="19" font-weight="450" fill="#485E78" text-anchor="start" xml:space="preserve">校验目标，运行用户 101 的编辑逻辑</text>
 <g transform="translate(1322 428) rotate(90)">
 <path d="M-25 0H-5" fill="none" stroke="#007966" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -138,7 +138,7 @@ text{font-family:"Helvetica Neue","PingFang SC","Noto Sans CJK SC","Microsoft Ya
 <text x="80" y="855" font-size="20" font-weight="500" fill="#485E78" text-anchor="start" xml:space="preserve">3 是编辑页的保存编号。</text>
 <text x="80" y="886" font-size="20" font-weight="500" fill="#485E78" text-anchor="start" xml:space="preserve">Agent 无需拼接请求或回传整页。</text>
 <text x="596" y="737" font-size="23" font-weight="650" fill="#102442" text-anchor="start" xml:space="preserve">校验表单范围，发送 JSON</text>
-<text x="596" y="771" font-size="17" font-weight="700" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">POST /ai/action</text>
+<text x="596" y="771" font-size="17" font-weight="700" fill="#2453D7" text-anchor="start" class="mono" xml:space="preserve">POST /mdui/action</text>
 <text x="596" y="803" font-size="18" font-weight="600" fill="#9B5308" text-anchor="start" class="mono" xml:space="preserve">{"version":2, "view":"ctx_edit",</text>
 <text x="596" y="830" font-size="18" font-weight="500" fill="#102442" text-anchor="start" class="mono" xml:space="preserve"> "action":"user.save",</text>
 <text x="596" y="857" font-size="18" font-weight="500" fill="#102442" text-anchor="start" class="mono" xml:space="preserve"> "params":{"id":"101"},</text>

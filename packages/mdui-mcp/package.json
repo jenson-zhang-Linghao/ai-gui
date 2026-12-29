@@ -1,6 +1,6 @@
 {
   "name": "@linghao-ai/mdui-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Operate MDUI pages from MCP clients over stdio using MarkdownBrowser.",
   "type": "module",
   "repository": {
@@ -20,7 +20,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@linghao-ai/markdown-browser": "0.4.0",
+    "@linghao-ai/markdown-browser": "0.5.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "zod": "4.6.7"
   },

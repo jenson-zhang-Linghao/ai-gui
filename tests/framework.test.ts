@@ -79,5 +79,5 @@ test('仅用框架 API 可运行自定义页面，菜单、历史和异步动作
   assert.equal(session.snapshot.version, 5)
   assert.throws(() => defineRoutes({ '/': { title: '首页' }, '/x': { title: '首页' } }), /重复/)
   assert.throws(() => defineRoutes({ '/': { title: '首页' }, 'x': { title: '灯' } }), /无效页面路径/)
-  assert.throws(() => defineRoutes({ '/': { title: '首页' }, '/events': { title: '事件' } }), /接口冲突/)
+  assert(defineRoutes({ '/': { title: '首页' }, '/events': { title: '事件' } }).knownPath('/events'))
 })

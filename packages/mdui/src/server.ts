@@ -1,4 +1,4 @@
-import { fileError, isFile } from './protocol.js'
+import { normalizeBasePath, fileError, isFile } from './protocol.js'
 import { multipart, TooLarge } from './multipart.js'
 import { randomUUID } from 'node:crypto'
 import { referenceMarkdown, resolveDestination } from './references.js'
@@ -13,11 +13,13 @@ import type { Snapshot, Entry, Page } from './model.js'
 import { executeBatch, validateActions, markdownUpdate } from './core/batch.js'
 import { bindings, sameAction } from './core/identity.js'
 import { parseCommand } from './core/runtime.js'
+import { assertModule, type MduiModule } from './module.js'
 import type { Application } from './core/router.js'
 import { availableControls, isSubmit, visibleControls } from './components/index.js'
 
 export type SessionOptions = {
-  html?: (page: Page, version: number) => string
+  basePath?: string
+  html?: (page: Page, version: number, basePath: string) => string
   metrics?: (page: Page, markdown: string, html: string) => Snapshot['tokens']
 }
 
@@ -25,10 +27,11 @@ type StoredState<S> = Pick<Snapshot, 'version' | 'entries' | 'stats'> & { state:
 
 export function createSession<S>(app: Application<S>, options: SessionOptions = {}, saved?: StoredState<S>) {
   const { initial, describe, manifest: { markdown } } = app
+  const basePath = normalizeBasePath(options.basePath)
   let html = ''
   function render(page: Page, version: number) {
     const md = markdown(page, version)
-    const markup = options.html?.(page, version) ?? ''
+    const markup = options.html?.(page, version, basePath) ?? ''
     const tokens = options.metrics?.(page, md, markup) ?? { html: 0, markdown: 0 }
     html = markup
     return { version, page, markdown: md, tokens }
@@ -143,19 +146,40 @@ export type MiddlewareOptions = SessionOptions & {
   contextScope?: string
 }
 
+export type ModuleMiddlewareOptions<C> = MiddlewareOptions &
+  (undefined extends C ? { context?: C } : { context: C })
+
+/** Mount one module instance. Each request still restores its own page state. */
+export function createModuleMiddleware<C, S>(mod: MduiModule<C, S>,
+  ...[options]: undefined extends C ? [options?: ModuleMiddlewareOptions<C>] : [options: ModuleMiddlewareOptions<C>]
+): Middleware {
+  assertModule(mod)
+  const { context, contextScope = mod.code + '@' + mod.version, ...middleware } = options ?? {}
+  const app = mod.createApp(context as C)
+  if (!app?.manifest || typeof app.initial !== 'function' || typeof app.describe !== 'function')
+    throw Error('MDUI 模块 ' + mod.code + ' 的 createApp 必须同步返回 Application')
+  return createMiddleware(app, { ...middleware, contextScope })
+}
+
 export function createMiddleware<S>(app: Application<S>, options: MiddlewareOptions = {}, local?: AppSession): Middleware {
   const { knownPath, menuMarkdown, routes } = app.manifest
+  const basePath = normalizeBasePath(options.basePath)
+  const mounted = (path: string) => path === basePath || path.startsWith(basePath + '/')
+  for (const route of Object.keys(routes)) {
+    if (mounted(route)) throw Error('页面路径与框架接口冲突 ' + route + '，请修改 basePath')
+  }
   const codec = contextCodec(options.contextScope ?? JSON.stringify(routes), options.contextKey)
   let fallback: SessionOptions['html']
   const handle: Middleware = async (req, res, next) => {
-    const path = req.url?.split('?')[0]
-    if (req.method === 'GET' && path && options.redirects && Object.hasOwn(options.redirects, path)) {
-      res.writeHead(302, { Location: options.redirects[path] })
+    const pathname = req.url?.split('?')[0]
+    if (req.method === 'GET' && pathname && options.redirects && Object.hasOwn(options.redirects, pathname)) {
+      res.writeHead(302, { Location: options.redirects[pathname] })
       res.end()
       return
     }
-    if (path === '/frame-view') res.setHeader('Content-Security-Policy', "frame-ancestors 'self'")
-    if (!path?.startsWith('/ai/')) return next()
+    if (pathname === '/frame-view' && !knownPath(pathname)) res.setHeader('Content-Security-Policy', "frame-ancestors 'self'")
+    if (!pathname || !mounted(pathname)) return next()
+    const path = pathname.slice(basePath.length) || '/'
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     const json = (data: unknown, status = 200) => {
@@ -166,7 +190,7 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
       || (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)) {
       return json({ error: '仅允许本机同源访问' }, 403)
     }
-    if (!options.html && !fallback && ['/ai/view', '/ai/view-events', '/ai/ui-action'].includes(path)) {
+    if (!options.html && !fallback && ['/view', '/view-events', '/ui-action'].includes(path)) {
       try {
         const { createHtmlRenderer, createHuman } = await import('./ssr.js')
         fallback = createHtmlRenderer(createHuman({ components: app.manifest.components }))
@@ -176,14 +200,14 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
     let data
     let native = false
     if (req.method === 'POST') {
-      if (!['/ai/action', '/ai/ui-action', '/ai/reset', '/ai/clear', '/ai/events', '/ai/view-events'].includes(path))
+      if (!['/action', '/ui-action', '/reset', '/clear', '/events', '/view-events'].includes(path))
         return json({ error: '未知接口' }, 404)
       const type = req.headers['content-type']?.split(';')[0]
-      native = path === '/ai/ui-action' && type === 'application/x-www-form-urlencoded'
+      native = path === '/ui-action' && type === 'application/x-www-form-urlencoded'
       if (native && req.headers.origin !== 'http://' + req.headers.host) return json({ error: '需要同源表单' }, 403)
-      if (type === 'multipart/form-data' && (path === '/ai/action' || path === '/ai/ui-action')) {
+      if (type === 'multipart/form-data' && (path === '/action' || path === '/ui-action')) {
         try {
-          const parsed = await multipart(req, path === '/ai/ui-action' && req.headers.origin === 'http://' + req.headers.host)
+          const parsed = await multipart(req, path === '/ui-action' && req.headers.origin === 'http://' + req.headers.host)
           data = parsed.data
           native = parsed.native
         } catch (error) {
@@ -217,18 +241,19 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
     const view = () => token ??= codec.encode(session.serialize())
     const document = () => referenceMarkdown(snapshot.page, snapshot.markdown, view())
     function html() {
-      const rendered = options.html ? session.html : fallback!(snapshot.page, snapshot.version)
+      const rendered = options.html && !local ? session.html
+        : (options.html ?? fallback!)(snapshot.page, snapshot.version, basePath)
       return rendered.replace(/<form\b[^>]*>/g, form => form + '<input type="hidden" name="view" value="' + view() + '"/>')
     }
     const sendHtml = (status = 200, message = '', native = false) => {
-      const body = native ? documentHtml(snapshot.page, html(), message) : html()
+      const body = native ? documentHtml(snapshot.page, html(), message, basePath) : html()
       res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'X-Page-Version': snapshot.version,
         'Content-Security-Policy': "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'self'",
         'X-Action-Message': encodeURIComponent(Array.from(message).slice(0, 512).join('').replace(/[\uD800-\uDFFF]/gu, '�')) })
       res.end(body)
     }
-    if (path === '/ai/events' || path === '/ai/view-events') {
-      const payload = path === '/ai/view-events'
+    if (path === '/events' || path === '/view-events') {
+      const payload = path === '/view-events'
         ? { html: html(), path: snapshot.page.path, version: snapshot.version }
         : { ...labSnapshot(snapshot, routes), markdown: document() }
       if (req.method === 'POST') return json(payload)
@@ -237,8 +262,8 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
       return
     }
     if (req.method === 'GET') {
-      if (path === '/ai/view') return sendHtml(200, '', true)
-      if (path === '/ai/view.css') {
+      if (path === '/view') return sendHtml(200, '', true)
+      if (path === '/view.css') {
         try {
           const css = await readFile(new URL('./style.css', import.meta.url))
           res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' })
@@ -246,31 +271,31 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
         } catch (error) { next(error) }
         return
       }
-      if (path === '/ai/menu' || path === '/ai/') {
+      if (path === '/menu' || path === '/') {
         res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
         res.end(snapshot.page.kind === 'menu' ? document() : menuMarkdown(snapshot.page, snapshot.version))
         return
       }
-      if (path === '/ai/page' || path === '/ai' + snapshot.page.path) {
+      if (path === '/page' || path === snapshot.page.path) {
         res.writeHead(200, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
         res.end(document())
         return
       }
-      if (knownPath(path.slice(3))) {
+      if (knownPath(path)) {
         res.writeHead(409, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
         res.end('当前位于 ' + snapshot.page.path + '，请先通过导航跳转。\n\n' + document())
         return
       }
     }
     if (req.method === 'POST') {
-      if (path === '/ai/reset' || path === '/ai/clear') {
-        if (path === '/ai/reset') session.reset()
+      if (path === '/reset' || path === '/clear') {
+        if (path === '/reset') session.reset()
         else session.clear()
         token = local?.viewId
         return json({ version: snapshot.version, view: view() })
       }
       if (!Number.isSafeInteger(data.version)) return json({ error: '需要 version 整数' }, 400)
-      if (path === '/ai/action') {
+      if (path === '/action') {
         const stale = () => {
           res.writeHead(409, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version })
           res.end('失败 · 页面已变化，请重新读取后操作\n\n' + document())
@@ -301,7 +326,7 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
         if (data.command !== undefined) return json({ error: '请仅提供 actions 或 command 之一' }, 400)
         try {
           validateActions(data.actions)
-          if (path === '/ai/action' && data.actions.some((step: unknown) => {
+          if (path === '/action' && data.actions.some((step: unknown) => {
             const value = Array.isArray(step) ? step[0] : step
             return typeof value === 'number' || /^(?:\d+$|\[\d+\])/.test(String(value))
           })) throw Error('批量操作请使用业务名称')
@@ -319,7 +344,7 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
       res.once('close', () => request.abort())
       if (res.destroyed) request.abort()
       const result = batch ? await executeBatch({
-        snapshot, execute: session.execute, requireFormSubmission: path === '/ai/action',
+        snapshot, execute: session.execute, requireFormSubmission: path === '/action',
       }, data.version, data.actions, source, request.signal)
         : await session.execute(form ? { fields: data.fields === undefined ? {} : data.fields, action: data.action } : data.command,
           data.version, source, request.signal)
@@ -334,7 +359,7 @@ export function createMiddleware<S>(app: Application<S>, options: MiddlewareOpti
         return
       }
       token = local?.viewId
-      if (path === '/ai/action') {
+      if (path === '/action') {
         const completed = 'receipts' in result && Array.isArray(result.receipts) ? result.receipts.length : Number(status === 200)
         const frame = markdownUpdate(base, { markdown: document(), version: snapshot.version }, data.delta !== true || read || status !== 200 || snapshot.page.kind === 'confirm')
         res.writeHead(status, { 'Content-Type': 'text/markdown; charset=utf-8', 'X-Page-Version': snapshot.version,

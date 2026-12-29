@@ -44,7 +44,7 @@
 
 - 菜单由 [menu.page.ts](../examples/commerce/pages/menu.page.ts) 基于[路由表](../packages/mdui/src/core/routes.ts)生成。首页不含订单记录、客户资料或表单字段。
 - 业务页提供「功能菜单」入口，也可以执行 `open("/")`。进入子页面后 `back()` 逐层返回。正在编辑或选择商品时，先处理当前表单或弹窗。
-- 外部 Agent 可随时读取[菜单 Markdown](http://127.0.0.1:5173/ai/menu)。当前页为菜单时返回可点击的编号。在其他页面上，它列出路径和当前可用的跳转命令，不改变页面状态，也不复用首页的编号。
+- 外部 Agent 可随时读取[菜单 Markdown](http://127.0.0.1:5173/mdui/menu)。当前页为菜单时返回可点击的编号。在其他页面上，它列出路径和当前可用的跳转命令，不改变页面状态，也不复用首页的编号。
 - 直接打开业务页或在当前页继续任务时沿用当前 Markdown，不重复发送整个目录。可运行 `npm run verify:ai -- 菜单选页查单` 从首页复测。
 
 ## 五个业务页面
@@ -87,7 +87,7 @@
 
 从[默认的 iframe 模式](http://127.0.0.1:5173/?view=iframe)或[单页面模式](http://127.0.0.1:5173/?view=single)打开功能菜单。人类视图顶部的「页面布局」可随时切换。五个业务入口统一使用选定的布局，功能菜单、Markdown 和 Pi 控制台都在外层。
 
-两种模式读取同一份 TypeScript 会话状态，切换布局保留当前页面、筛选、草稿和弹窗。两种布局的人类视图都通过 `/ai/view-events` 按需读取 HTML，通过 `/ai/ui-action` 提交带版本的操作。父页和子页无需相互发消息。Pi 通过 HTTP 读取 Markdown 并逐页操作，两种模式使用同一套七场景复测。
+两种模式读取同一份 TypeScript 会话状态，切换布局保留当前页面、筛选、草稿和弹窗。两种布局的人类视图都通过 `/mdui/view-events` 按需读取 HTML，通过 `/mdui/ui-action` 提交带版本的操作。父页和子页无需相互发消息。Pi 通过 HTTP 读取 Markdown 并逐页操作，两种模式使用同一套七场景复测。
 
 单页面模式支持鼠标悬停时联动标记人类视图和 Markdown 控件。iframe 内可直接操作控件，控件编号和执行结果会同步到外层。
 
@@ -114,7 +114,7 @@ Agent 进程从 `~/code/pptgen/config` 下的 `config.toml` 和 `config.local.to
 
 ### 只通过 Markdown 操作
 
-Agent 服务和命令行客户端都通过 [MarkdownBrowser](../packages/markdown-browser/src/index.ts) 访问业务服务。它只使用 `GET /ai/page` 和 `POST /ai/action`。解释器管理页面版本和引用，Agent 保留本次任务读取过的精简 Markdown 和简短历史。它无法读取未保存的浏览器输入。运行后展开控制台的「调用明细 → 业务接口请求」，可以查看请求参数、请求体字节数、view 大小、响应状态和版本。view 原文不会写入调用日志。
+Agent 服务和命令行客户端都通过 [MarkdownBrowser](../packages/markdown-browser/src/index.ts) 访问业务服务。它只使用 `GET /mdui/page` 和 `POST /mdui/action`。解释器管理页面版本和引用，Agent 保留本次任务读取过的精简 Markdown 和简短历史。它无法读取未保存的浏览器输入。运行后展开控制台的「调用明细 → 业务接口请求」，可以查看请求参数、请求体字节数、view 大小、响应状态和版本。view 原文不会写入调用日志。
 
 - `submit` 每轮选择一个当前页面的链接。`[编辑](click:83)` 对应 `submit({action:83})`。看到新页面的 `[保存](submit:59)` 后才可用 `submit({action:59, fields:{name:"张三丰"}})` 一次保存。最后一步可带 `done:true`。
 - `draft` 在有可填写字段的普通页面提供分步编辑。模型可以调用 `draft({op:"fill", name:"name", value:"张三丰"})`、`draft({op:"select", name:"role", value:"编辑员"})`，然后调用 `submit({action:3})`。重名字段通过 `form` 选择容器。用 `clear` 清空字段，`reset` 撤销草稿。每步消耗一次模型调用，只有提交会发送表单。草稿仅存在于当次任务的解释器中，可在调用明细中查看。一次性提交仍是默认方式。
@@ -198,28 +198,28 @@ node examples/agent.mjs 101 启用
 
 | 方法和路径 | 用途 |
 | --- | --- |
-| GET /ai/menu 或 /ai/ | 只读功能目录，响应含当前版本，不会切换页面 |
-| GET /ai/page | 默认返回初始页，可用 `X-AI-View` 恢复上下文。响应头 `X-Page-Version` 含页面版本 |
-| GET /ai/users、/ai/orders、/ai/orders/new、/ai/customers、/ai/stats | 指定页面与当前页面不一致时返回 409，请用导航动作切换页面 |
-| POST /ai/action | 提交 `version`、`view` 和解析出的 `action`、`params`，表单另带 `fields`。也可提交 `command` 或业务名称批次 `actions` |
-| POST /ai/events | 传入当前 view 读取实验台快照，含 Markdown、导航、业务日志和指标，省略业务 HTML 及内部 Page 对象 |
+| GET /mdui/menu 或 /mdui/ | 只读功能目录，响应含当前版本，不会切换页面 |
+| GET /mdui/page | 默认返回初始页，可用 `X-AI-View` 恢复上下文。响应头 `X-Page-Version` 含页面版本 |
+| GET /mdui/users、/mdui/orders、/mdui/orders/new、/mdui/customers、/mdui/stats | 指定页面与当前页面不一致时返回 409，请用导航动作切换页面 |
+| POST /mdui/action | 提交 `version`、`view` 和解析出的 `action`、`params`，表单另带 `fields`。也可提交 `command` 或业务名称批次 `actions` |
+| POST /mdui/events | 传入当前 view 读取实验台快照，含 Markdown、导航、业务日志和指标，省略业务 HTML 及内部 Page 对象 |
 
-实验台的 AI 视图和控制台指令也通过 `POST /ai/action` 操作，返回 `text/markdown`。先读取页面并记下版本号。所有带编号的指令都以这次读取为准。
+实验台的 AI 视图和控制台指令也通过 `POST /mdui/action` 操作，返回 `text/markdown`。先读取页面并记下版本号。所有带编号的指令都以这次读取为准。
 
 ```sh
-curl -i http://127.0.0.1:5173/ai/page
+curl -i http://127.0.0.1:5173/mdui/page
 ```
 
 从菜单的 `[3]: action:navigate?path=%2Fcustomers "click"` 可解析出跳转目标。将下方的省略号替换成位置行中完整的 view。
 
 ```sh
-curl -i http://127.0.0.1:5173/ai/action \
+curl -i http://127.0.0.1:5173/mdui/action \
   -H 'Content-Type: application/json' \
   -H 'Accept: text/markdown' \
   -d '{"version":1,"view":"...","action":"navigate","params":{"path":"/customers"}}'
 ```
 
-`/ai/action` 返回 Markdown 操作结果和新页面，响应头提供新版本。旧的 `/ai/users/schema` 接口已移除。实验台内部的状态同步及模型动作回传仍使用结构化数据，模型无法从页面输入中读取 HTML、内部页面对象或 TypeScript 源码。遇到 HTTP 409，请重新读取页面并核对目标，切勿照搬过期的编号。无效指令或非法字段值返回 HTTP 400。
+`/mdui/action` 返回 Markdown 操作结果和新页面，响应头提供新版本。旧的 `/mdui/users/schema` 接口已移除。实验台内部的状态同步及模型动作回传仍使用结构化数据，模型无法从页面输入中读取 HTML、内部页面对象或 TypeScript 源码。遇到 HTTP 409，请重新读取页面并核对目标，切勿照搬过期的编号。无效指令或非法字段值返回 HTTP 400。
 
 | 指令 | 作用 |
 | --- | --- |
@@ -236,12 +236,12 @@ curl -i http://127.0.0.1:5173/ai/action \
 从未筛选的客户管理页开始，将版本和 view 换成当前值。两个筛选条件可随同一次请求提交。
 
 ```sh
-curl -i http://127.0.0.1:5173/ai/action \
+curl -i http://127.0.0.1:5173/mdui/action \
   -H 'Content-Type: application/json' \
   -d '{"version":6,"view":"...","fields":{"query":"张三","level":"金卡"},"delta":true}'
 ```
 
-- 兼容旧版脚本的 `actions` 批次中，点击写业务名称，填写写成 `[字段, 值]`。重名操作用 `"张三/订单"` 或 `"#101/订单"`，返回用 `"back"`。跨页和弹窗切换后只能用名称。仅匹配当前可见控件。`/ai/action` 的批次不能填写或提交显式表单，请按 [MDL 表单规则](protocol/mdl.md#31-表单容器) 一次提交该表单的字段与动作。
+- 兼容旧版脚本的 `actions` 批次中，点击写业务名称，填写写成 `[字段, 值]`。重名操作用 `"张三/订单"` 或 `"#101/订单"`，返回用 `"back"`。跨页和弹窗切换后只能用名称。仅匹配当前可见控件。`/mdui/action` 的批次不能填写或提交显式表单，请按 [MDL 表单规则](protocol/mdl.md#31-表单容器) 一次提交该表单的字段与动作。
 - 批量操作按完整用户目录判断同名，筛选和翻页不会消除歧义。同名时请先核对身份，再用 `"#101/开单"`、`"#101/选择"` 等指定当前可见的行。在订单列表点击同名用户时用订单号，如 `"#1001/张三"`。仅传姓名、按钮名或控件编号会返回 400。HTTP 操作入口拒绝直接提交数字编号。
 - 每批最多 20 步。遇到核对页、保存、确认提交或错误会停下。已完成的操作保留，不会回滚。用 `X-Actions-Completed` 核对已完成步数，避免重放整批。Pi Agent 不使用此批量接口。
 - 响应先给执行结果，空行后给 Markdown。默认全量。开启 `delta` 后检查 `X-Page-Mode`。若为 `delta`，仅在本地版本等于 `X-Base-Version` 时合并。按 `@行号 内容` 逐行覆盖，行号从 1 开始，空内容表示空行。将总行数调到增量标题标明的行数，再更新至 `X-Page-Version`。版本不符时先从宿主获取有效的 version 和 view，再用 `read()` 重读。无上下文的 GET 将打开初始页。若为 `full`，直接替换页面。
@@ -286,7 +286,7 @@ curl -i http://127.0.0.1:5173/ai/action \
 
 ## 文件实验台
 
-运行 `npm run dev:files` 后打开[文件实验台](http://127.0.0.1:5193/files)。无模型也能在 HTML 或 AI 视图中下载模板、选取模板上传、校验数量，再修改标题导出报告。示例仅接受不超过 64 KiB 的 UTF-8 文本，每行一个数字订单号。可以在[原生 HTML 入口](http://127.0.0.1:5193/ai/view)验证无脚本提交流程。
+运行 `npm run dev:files` 后打开[文件实验台](http://127.0.0.1:5193/files)。无模型也能在 HTML 或 AI 视图中下载模板、选取模板上传、校验数量，再修改标题导出报告。示例仅接受不超过 64 KiB 的 UTF-8 文本，每行一个数字订单号。可以在[原生 HTML 入口](http://127.0.0.1:5193/mdui/view)验证无脚本提交流程。
 
 - 顶部回形针为本次自然语言任务授权一个附件。手动表单选择的文件与 Agent 的附件相互独立。模型可见文件名、引用、大小和操作回执，文件内容由解释器与业务服务交换。请用模拟数据，避免在文件名中包含隐私信息。
 - 独立 Agent 服务的 `POST /ai/task` 可以发送含 `request`（任务 JSON）和 `attachment`（一个文件）的 multipart 请求。附件绑定为 `attachment_1`。不带附件时仍发送 JSON。

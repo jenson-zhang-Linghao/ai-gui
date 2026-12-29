@@ -5,7 +5,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { registerTools, type Run } from './tools.js'
 
 const { version } = createRequire(import.meta.url)('../package.json')
-export type MduiMcpOptions = Pick<BrowserOptions, 'url' | 'headers' | 'fetch' | 'files' | 'onDownload' | 'start' | 'onView'>
+export type MduiMcpOptions = Pick<BrowserOptions, 'url' | 'basePath' | 'headers' | 'fetch' | 'files' | 'onDownload' | 'start' | 'onView'>
 
 function result(text: string, isError = false): CallToolResult {
   return { content: [{ type: 'text', text }], isError }

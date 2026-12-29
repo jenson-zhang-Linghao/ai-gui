@@ -12,7 +12,8 @@ function metrics(_page: Page, markdown: string, html: string) {
 
 export const createSession = () => startSession(commerce, { metrics, html })
 
-export const middleware = () => createMiddleware(commerce, {
+export const middleware = (basePath?: string) => createMiddleware(commerce, {
+  basePath,
   metrics, html,
   redirects: { '/frames/orders': '/orders?view=iframe', '/frames/orders-cross': '/orders?view=iframe' },
 })

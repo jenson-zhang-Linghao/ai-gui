@@ -30,9 +30,9 @@ test('独立进程只凭 URL 和服务返回的 Markdown 选择动态动作及�
     { timeout: 15000 })
   assert.equal(JSON.parse(stdout).outcome, 'executed', stdout)
   assert.deepEqual(calls, [
-    ['GET', '/ai/page', 'text/markdown', ''],
-    ['POST', '/ai/action', 'text/markdown', { version: 11, action: 'entry.edit', params: { id: '635' } }],
-    ['POST', '/ai/action', 'text/markdown', { version: 12, action: 'entry.update', params: { id: '635' }, fields: { displayName: '张三丰' } }],
+    ['GET', '/mdui/page', 'text/markdown', ''],
+    ['POST', '/mdui/action', 'text/markdown', { version: 11, action: 'entry.edit', params: { id: '635' } }],
+    ['POST', '/mdui/action', 'text/markdown', { version: 12, action: 'entry.update', params: { id: '635' }, fields: { displayName: '张三丰' } }],
   ])
 })
 
@@ -82,7 +82,7 @@ test('网页的两个 HTTP 服务独立，业务端只收到 Markdown 请求与�
   const result = await status(service.origin)
   assert.equal(result.agent.outcome, 'executed')
   assert(!JSON.stringify(result).includes(config.apiKey))
-  assert.deepEqual(calls, ['GET /ai/page', 'POST /ai/action', 'POST /ai/action', 'POST /ai/action'])
+  assert.deepEqual(calls, ['GET /mdui/page', 'POST /mdui/action', 'POST /mdui/action', 'POST /mdui/action'])
   const { view, ...saved } = JSON.parse(result.agent.requests.at(-1).body)
   assert(view)
   assert.deepEqual(saved, { version: 3, action: 'user.save', params: { id: '101' }, fields: { name: '张三丰' } })
@@ -93,7 +93,7 @@ test('网页的两个 HTTP 服务独立，业务端只收到 Markdown 请求与�
   assert(!JSON.stringify(session.snapshot).includes(input.task))
   assert.equal((await send(api.origin, 'task', input)).status, 404)
   assert.equal((await send(api.origin, 'stop', {})).status, 404)
-  assert.equal((await fetch(service.origin + '/ai/page')).status, 404)
+  assert.equal((await fetch(service.origin + '/mdui/page')).status, 404)
   assert.equal((await send(service.origin, 'clear', {})).status, 200)
   assert.deepEqual((await status(service.origin)).entries, [])
   assert(session.snapshot.entries.length > 0)
@@ -113,7 +113,7 @@ test('当前 Markdown 没有的字段、链接和跨页批次不会被发给服�
     const agent = createAgent(api.origin, {}, config, scripted([bad, bad]))
     await agent.run('检查无效动作')
     assert.equal(agent.status.outcome, 'error')
-    assert.deepEqual(calls, ['GET /ai/page'])
+    assert.deepEqual(calls, ['GET /mdui/page'])
   }
 })
 
@@ -182,7 +182,7 @@ test('Agent 初始化失败和异步异常不会中断页面服务，修复后�
   assert.equal((await task()).status, 202)
   assert.equal((await status(service.origin)).agent.outcome, 'error')
   assert.equal((await status(service.origin)).agent.running, false)
-  assert.match(await (await fetch(api.origin + '/ai/page')).text(), /功能菜单/)
+  assert.match(await (await fetch(api.origin + '/mdui/page')).text(), /功能菜单/)
   assert.equal((await task()).status, 202)
   await finished
   assert.equal((await status(service.origin)).agent.outcome, 'executed')

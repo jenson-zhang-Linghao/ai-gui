@@ -32,22 +32,36 @@ const result = await executeBatch(session, session.snapshot.version, ['台灯', 
 console.log(result.status, session.snapshot.markdown)
 ```
 
+## 第三方应用打包
+
+用 `defineModule({ code, name, version, createApp })` 默认导出模块，工厂接收宿主上下文并返回 `defineApp(...)`。在 Vite 中配置 `mdui({ entry: './src/mdui.ts', build: { fileName: 'crm.mjs', singleFile: true } })`，将 Vite 自身的 `build.outDir` 设为 `dist/web`。`vite build` 额外输出 `dist/ai/crm.mjs`，仅将 Web 目录公开。
+
+只有服务端入口时，在插件的 `build` 中设置 `aiOnly: true`，无需 `index.html`。本包提供 `mdui` 命令。安装到本地项目后运行 `npx mdui serve ./dist/ai/crm.mjs --base-path /ai/crm`，通过 `http://127.0.0.1:4173/ai/crm/page` 验证 Markdown。可用 `--port` 更改端口，用 `--context ./context.json` 注入 JSON 对象。仅加载可信模块，导入会执行代码。
+
+Node 宿主可从 `@linghao-ai/mdui/server` 导入 `createModuleMiddleware`，用 `createModuleMiddleware(crm, { context, basePath: '/ai/crm' })` 校验模块并挂载。默认页面作用域为 `code@version`。服务端需要兼容的 MDUI 运行时，执行已编译模板无需 Vite 或 MDX 编译器。参阅[模块规范](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/framework.md#第三方应用模块)和[完整 CRM 示例](https://github.com/jenson-zhang-Linghao/mdui/tree/main/examples/crm)。
+
+## 业务接口前缀
+
+MDUI 0.9.0 默认挂载在 `/mdui`。可用 `createMiddleware(app, { basePath: '/crm/api' })` 更改。中间件在挂载时检查业务路由与前缀是否冲突。默认允许 `/ai/customers`、`/menu`、`/page` 等业务路径。服务端生成的原生表单和样式链接自动使用所选前缀。
+
+MarkdownBrowser、React 和 MCP 需要配置相同前缀。旧部署可以显式选择 `/ai`。参阅[完整配置和升级步骤](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/framework.md#业务接口前缀)。
+
 ## 按需接入
 
 | 入口 | 用途 | 额外依赖 |
 | --- | --- | --- |
 | `@linghao-ai/mdui` | 页面、路由、应用、批处理和 Markdown 增量 | 无 |
-| `@linghao-ai/mdui/server` | `createSession`、`createMiddleware`、SSE | Node.js，TS 项目使用 `@types/node` |
+| `@linghao-ai/mdui/server` | `createSession`、`createMiddleware`、`createModuleMiddleware`、SSE | Node.js，TS 项目使用 `@types/node` |
 | `@linghao-ai/mdui/ssr` | `createHtmlRenderer`、`createHuman` | React、React DOM 19.2、lucide-react 1.91 |
 | `@linghao-ai/mdui/react` | `ServerView`、`FrameView`、`useGuiSession` | React 19.2、lucide-react 1.91 |
 | `@linghao-ai/mdui/devtools` | `AgentView`、`Console`、`Metrics` | 同 React 入口 |
 | `@linghao-ai/mdui/style.css` | 可选的全局页面和组件样式 | 支持 CSS 的打包工具 |
 | `@linghao-ai/mdui/mdx` | `compileTemplate`、`escapeData` | 编译自定义模板需 @mdx-js/mdx 3.1 |
-| `@linghao-ai/mdui/vite` | `mdui` 挂载开发和预览中间件，编译 .mdl.mdx 和 .ai.mdx | Vite 7.3，编译模板需 MDX |
+| `@linghao-ai/mdui/vite` | `mdui` 构建 Node 模块，挂载开发和预览中间件，编译 .mdl.mdx 和 .ai.mdx | Vite 7.3，编译模板需 MDX |
 
-需要 HTML 时安装 `react@^19.2 react-dom@^19.2 lucide-react@^1.91`，在入口引入 `import '@linghao-ai/mdui/style.css'`。在 Vite 配置中从 `@linghao-ai/mdui/vite` 导入 `mdui`，配置 `plugins: [mdui({ middleware: () => createMiddleware(app) })]`。中间件仅允许本机同源 HTTP 访问。业务服务按请求重建页面。多实例使用相同的初始化代码与 `MDUI_VIEW_KEY`（32 字节的 Base64 密钥），不配置时使用临时密钥。客户端携带的旧上下文可重复使用，真实写入仍需授权和幂等校验。可按需注入 `metrics` 统计用量。Agent 独立运行，通过 `GET /ai/page` 和 `POST /ai/action` 操作业务页面。
+需要 HTML 时安装 `react@^19.2 react-dom@^19.2 lucide-react@^1.91`，在入口引入 `import '@linghao-ai/mdui/style.css'`。在 Vite 配置中从 `@linghao-ai/mdui/vite` 导入 `mdui`，配置 `plugins: [mdui({ middleware: () => createMiddleware(app) })]`。中间件仅允许本机同源 HTTP 访问。业务服务按请求重建页面。多实例使用相同的初始化代码与 `MDUI_VIEW_KEY`（32 字节的 Base64 密钥），不配置时使用临时密钥。客户端携带的旧上下文可重复使用，真实写入仍需授权和幂等校验。可按需注入 `metrics` 统计用量。Agent 独立运行，通过 `GET /mdui/page` 和 `POST /mdui/action` 操作业务页面。
 
-`GET /ai/view` 返回带版本号的 HTML 文档，表单提交到 `POST /ai/ui-action`。后端完成校验和处理后返回新 HTML。AI 使用 `GET /ai/page` 和 `POST /ai/action` 读写 Markdown。AI 提交 `{ view, version, action: "user.save", params: { id: "101" }, fields: { role: "编辑员" } }`，原生表单自动携带隐藏的 view。外部写入需应用自己管理事务。
+`GET /mdui/view` 返回带版本号的 HTML 文档，表单提交到 `POST /mdui/ui-action`。后端完成校验和处理后返回新 HTML。AI 使用 `GET /mdui/page` 和 `POST /mdui/action` 读写 Markdown。AI 提交 `{ view, version, action: "user.save", params: { id: "101" }, fields: { role: "编辑员" } }`，原生表单自动携带隐藏的 view。外部写入需应用自己管理事务。
 
 自定义主题时从 `@linghao-ai/mdui/ssr` 导入 `createHuman` 和 `createHtmlRenderer`，传入 `createMiddleware(app, { html: createHtmlRenderer(createHuman(theme)) })`。纯 Node 会话可省略 HTML 渲染器。调试工具使用 `useGuiSession(onError)`，快照包含 Markdown、操作信息和日志。人类视图通过 `<ServerView send={send}/>` 独立读取 HTML。旧的客户端 MDX 模式和渲染回传接口已移除。
 

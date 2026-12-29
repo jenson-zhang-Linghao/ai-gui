@@ -5,7 +5,7 @@ import { type PageRequest, type AgentStatus } from '@linghao-ai/mdui'
 import { AgentView, Console, Expand } from '@linghao-ai/mdui/devtools'
 import { ServerView, post } from '@linghao-ai/mdui/react'
 import { parseReferences } from '@linghao-ai/mdui/protocol'
-import { useLab, agentPost } from '../shared/lab'
+import { useLab, agentPost, basePath } from '../shared/lab'
 import { AgentPrompt, AgentUsage } from '../shared/agent-ui'
 import { SourceDialog } from '../shared/source-dialog'
 import './style.css'
@@ -82,7 +82,7 @@ function Tasks() {
     try {
       for (const command of ['open("/tasks")', 'open("/plan")', 'open("/done")', 'open("/tasks")', 'read()']) {
         if (playback.current !== id) return
-        const result = await post('action', { version: current, view: doc.view, command, source: '示例' })
+        const result = await post('action', { version: current, view: doc.view, command, source: '示例' }, { basePath })
         current = result.version
         if (result.markdown) doc = parseReferences(result.markdown.split('\n\n').slice(1).join('\n\n'))
         await new Promise(resolve => setTimeout(resolve, 650))
@@ -162,7 +162,7 @@ function Tasks() {
         <section className="panel human" hidden={focus}>
           <header><Monitor className="blue"/><h2>任务清单</h2>
             <button className="source-link" onClick={() => setModal('html')}>HTML 源码</button></header>
-          <ServerView send={send} hover={hover} onHover={setHover}/>
+          <ServerView basePath={basePath} send={send} hover={hover} onHover={setHover}/>
         </section>
         <section className="panel ai" hidden={focus}>
           <AgentView snapshot={snapshot} send={send} hover={hover} onHover={setHover} expand={null} notify={setError}>

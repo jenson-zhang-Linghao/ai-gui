@@ -1,6 +1,6 @@
 import { describeFile, encodeRequest, isFile, readAttachment } from './files.js'
 import { checkValue, InvalidSelection, parsePage, prepare, type Document, type Selection } from './actions.js'
-import { renderDraft, type FormRequest, type MarkdownLink } from './protocol.js'
+import { normalizeBasePath, renderDraft, type FormRequest, type MarkdownLink } from './protocol.js'
 
 export { InvalidSelection, prepareAction, type Selection } from './actions.js'
 export { parseLine, parseForms } from './protocol.js'
@@ -12,6 +12,7 @@ export type RequestTrace = {
 }
 export type BrowserOptions = {
   url: string
+  basePath?: string
   /** Copied at construction. MDSP manages Accept and Content-Type. */
   headers?: HeadersInit
   /** Native Fetch-compatible transport, scoped to this browser instance. */
@@ -43,7 +44,7 @@ export class MarkdownBrowser {
     // Some Fetch implementations include the rejected header value in the exception.
     try { headers = new Headers(options.headers) }
     catch { throw new TypeError('MarkdownBrowser 请求头格式无效') }
-    this.#options = { ...options, headers, start: options.start && { ...options.start } }
+    this.#options = { ...options, basePath: normalizeBasePath(options.basePath), headers, start: options.start && { ...options.start } }
   }
 
   /** Resolve only files explicitly granted by the host or received by this browser. */
@@ -115,7 +116,7 @@ export class MarkdownBrowser {
     const base = new URL(url)
     if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password || base.href !== base.origin + '/')
       throw Error('请输入 HTTP 或 HTTPS 业务服务根地址')
-    const path = body ? '/ai/action' : '/ai/page'
+    const path = this.#options.basePath + (body ? '/action' : '/page')
     const method = body ? 'POST' : 'GET'
     const payload = body && encodeRequest(body)
     const json = typeof payload === 'string' ? payload : undefined

@@ -18,7 +18,161 @@
 | [订单实验台](../examples/commerce/app.ts) | 跨页传参、返回时恢复筛选、分层弹窗、同名检查、接入 Agent |
 | [独立灯光示例测试](../tests/framework.test.ts) | 只在 Node 中使用框架，测试异步事件与导航 |
 
-首次启动先运行 `npm ci`。使用 `npm run dev` 打开默认订单实验台，使用 `npm run dev:tasks` 打开待办清单。两个服务默认分别监听 5173 和 5174。两个示例都可通过 `/ai/view` 和 `/ai/page` 分别读取 HTML 和 Markdown。[待办 Agent 控制台](http://127.0.0.1:5174/tasks?view=agent)可单独打开。
+首次启动先运行 `npm ci`。使用 `npm run dev` 打开默认订单实验台，使用 `npm run dev:tasks` 打开待办清单。两个服务默认分别监听 5173 和 5174。两个示例都可通过 `/mdui/view` 和 `/mdui/page` 分别读取 HTML 和 Markdown。[待办 Agent 控制台](http://127.0.0.1:5174/tasks?view=agent)可单独打开。
+
+## 第三方应用模块
+
+[库存盘点示例](../examples/inventory/README.md)只交付一个服务端模块，使用内置模板和 `mdui serve` 预览。无需 HTML 入口、React 或 MDX 编译器。
+
+[CRM 示例](../examples/crm/README.md)包含可复制的应用、Vite 配置、Node 宿主和 Markdown 客户端。仓库根目录运行 `npm run build:crm` 后运行 `npm run start:crm`。另开终端执行 `node examples/crm/client.mjs` 即可读取页面并登记客户。
+
+### 默认导出与版本
+
+`defineModule` 定义交付单元，`defineApp` 创建业务实例。模块入口须默认导出一个对象。以下最小应用只提供首页，完整表单见 [src/mdui.ts](../examples/crm/src/mdui.ts)。
+
+```ts
+import { defineApp, defineModule, defineRoutes } from '@linghao-ai/mdui'
+
+export default defineModule({
+  code: 'crm',
+  name: '客户管理',
+  version: '1.0.0',
+  createApp({ company }: { company: string }) {
+    const manifest = defineRoutes({ '/': { title: company + ' · 客户管理' } })
+    return defineApp({ manifest, initialState: () => ({}), pages: {} })
+  },
+})
+```
+
+| `MduiModule<Context, State>` 成员 | 约定 |
+| --- | --- |
+| `code` | 稳定的业务标识，以英文字母或数字开头，后续可含下划线和连字符。宿主负责检查重复 |
+| `name`、`version` | 非空字符串。应用自行管理业务版本 |
+| `runtimeVersion` | 框架生成的模块接口版本，当前为字符串 `'1'`。独立于 npm 版本、页面版本和业务版本 |
+| `createApp(context)` | 同步返回 `Application<State>`。宿主和应用约定上下文类型，宿主可注入服务、配置和初始数据 |
+
+`defineModule` 校验并冻结模块的顶层对象。产物记录构建时的接口版本，加载时要求与宿主一致。宿主可用 `assertModule(value)` 检查任意默认导出的元数据、接口版本和工厂类型。校验不会执行工厂，也不会验证业务上下文或数据库权限。构建不会执行入口来检查运行时值，非法元数据会在加载时报错。
+
+### 纯 AI 构建与单模块预览
+
+在 Vite 项目里配置 `build.aiOnly: true`。执行 `vite build` 时直接编译 Node 入口，跳过 Web 构建，不读取 `index.html` 或复制 `public/`，保留输出目录中的其他文件。
+
+```ts
+import { defineConfig } from 'vite'
+import { mdui } from '@linghao-ai/mdui/vite'
+
+export default defineConfig({
+  plugins: [mdui({
+    entry: './src/mdui.ts',
+    build: { aiOnly: true, fileName: 'inventory.mjs' },
+  })],
+})
+```
+
+在已安装兼容版本 `@linghao-ai/mdui` 的项目中运行下列命令。该作用域包提供本地 `mdui` 命令，无需另装 CLI。模块文件所在目录或其上级目录也要能解析运行时和外部依赖。
+
+```sh
+npx vite build
+npx mdui serve ./dist/ai/inventory.mjs
+```
+
+CLI 只绑定 `127.0.0.1`，默认在 [4173 端口](http://127.0.0.1:4173/mdui/page) 提供 Markdown 页面。根路径跳转到 `/mdui/page`，操作提交到 `/mdui/action`。端口和前缀以终端打印的 URL 为准。按 Ctrl+C 退出。
+
+| 选项 | 行为 |
+| --- | --- |
+| `--port 5195` | 优先于 `PORT`，默认 4173。传 0 时由系统分配空闲端口 |
+| `--base-path /ai/inventory` | 优先于 `MDUI_BASE_PATH`，默认 `/mdui`。客户端要使用相同前缀 |
+| `--context ./context.json` | 读取 JSON 对象传给工厂，默认传入 `{}`。相对路径基于命令的工作目录 |
+| `--help` | 显示命令和参数 |
+
+例如 `npx mdui serve ./dist/ai/inventory.mjs --context ./context.json --base-path /ai/inventory`。文件内容可以是 `{"warehouse":"上海仓","stock":3}`。CLI 适合本地预览可信模块。数据库连接、回调或其他无法用 JSON 表达的依赖由 Node 宿主直接注入。纯 AI 构建模式只影响输出，若访问 `/view` 仍需 HTML 的可选依赖。
+
+### 一次构建 Web 和 Node 产物
+
+```ts
+import { defineConfig } from 'vite'
+import { mdui } from '@linghao-ai/mdui/vite'
+
+export default defineConfig({
+  build: { outDir: 'dist/web' },
+  plugins: [mdui({
+    entry: './src/mdui.ts',
+    build: { outDir: 'dist/ai', fileName: 'crm.mjs', singleFile: true },
+  })],
+})
+```
+
+执行 `vite build`。Web 入口仍由 Vite 项目提供。插件在 Web 写盘时额外运行 Node 22 的 ESM 构建，沿用项目根目录、模式和路径别名，独立编译业务 TypeScript 和两种 MDX 模板。只发布 `dist/web/` 为静态资源，避免暴露 `dist/ai/` 中的服务端代码。不要在 Web 入口导入服务端模块。
+
+| 插件选项 | 默认值与行为 |
+| --- | --- |
+| `entry` | 相对 Vite 的 `root` 解析。省略时保留原有模板和中间件功能，配置 `build` 时必填 |
+| `build.aiOnly` | 默认 `false`，同时构建 Web 和 Node 模块。设为 `true` 时只构建 Node 模块 |
+| `build.outDir` | `dist/ai`，相对 `root`。插件只写目标文件，不清理同级文件。Vite 自身仍可能清理 Web 输出目录 |
+| `build.fileName` | `mdui.mjs`，仅允许单个以 `.mjs` 结尾的文件名 |
+| `build.singleFile` | 默认且仅支持 `true`。合并可静态解析的动态导入，遇到额外的 CSS、资源文件或无法解析的动态导入则报错 |
+| `build.external` | 额外由宿主安装的包名数组，同时匹配其子路径，适用于数据库驱动和原生扩展 |
+
+普通 JS 依赖默认打入模块。Node 内置模块、`@linghao-ai/mdui` 及其子路径、React、React DOM、lucide-react 保留为外部引用，宿主按实际使用提供。模板编译需要 `@mdx-js/mdx`，执行已编译模板无需安装编译器。运行时自行读取的磁盘文件不在打包范围内。
+
+开发时可在 `middleware(server)` 中用 `server.ssrLoadModule` 加载入口，并在模块变化时重建中间件。[示例配置](../examples/crm/vite.config.ts)还演示了如何在 Vite 预览时加载交付文件。插件不会自动决定业务上下文或挂载路径。
+
+### 宿主挂载
+
+从 `@linghao-ai/mdui/server` 导入 `createModuleMiddleware`。它先校验模块兼容性，再调用一次工厂，返回与 `createMiddleware` 相同的 Node 中间件。
+
+```js
+import crm from './dist/ai/crm.mjs'
+import { createModuleMiddleware } from '@linghao-ai/mdui/server'
+
+const middleware = createModuleMiddleware(crm, {
+  basePath: '/ai/crm',
+  context: { company: '星河商贸', customers: ['林晓', '周宁'] },
+})
+```
+
+- `context` 只传给工厂。TypeScript 会根据工厂参数检查必填项。无需上下文的模块可直接调用 `createModuleMiddleware(mod)`，默认挂载到 `/mdui`。
+- 默认 `contextScope` 是 `code@version`。显式传入的 `contextScope` 会替换默认值。多租户可用 `[mod.code, mod.version, tenantId].join('@')` 区分作用域。
+- 其余选项沿用 `createMiddleware`，包括 `basePath`、`contextKey`、`html`、`metrics` 和 `redirects`。已有应用实例仍可直接使用 `createMiddleware(app, options)`。
+
+[独立服务](../examples/crm/server.mjs)使用 Node HTTP 接收请求，将未匹配的路径交给宿主处理。使用互不重叠的 `basePath` 挂载多个应用。默认作用域下，业务版本变化后需重新打开页面。每次请求的用户身份与授权应由宿主和业务逻辑另行处理。
+
+导入 ESM 时会执行模块顶层代码。只在宿主进程加载可信模块。模块来源、更新、隔离和访问策略由宿主管理。当前 HTTP 中间件限制本机同源访问。
+
+## 业务接口前缀
+
+MDUI 0.9.0、MarkdownBrowser 0.5.0 和 mdui-mcp 0.2.0 默认使用 `/mdui`。运行 `MDUI_BASE_PATH=/crm/api npm run dev` 可让实验台和 Pi Agent 一起改用 `/crm/api`。构建和预览时使用相同的环境变量，前端在构建时读取它。独立 Agent 服务的 `/ai/task`、`/ai/events` 等管理接口保持原路径。
+
+在自己的项目中，分别给服务端和客户端传入相同的 `basePath`。下面三个片段使用同一个挂载点。
+
+```ts
+// 服务端
+const basePath = '/crm/api'
+const middleware = createMiddleware(app, { basePath, html: createHtmlRenderer() })
+```
+
+```ts
+// Agent 端
+const browser = new MarkdownBrowser({ url: 'https://crm.example.com', basePath: '/crm/api' })
+await browser.open('/ai/customers')
+```
+
+```tsx
+// React 客户端
+const options = { basePath: '/crm/api', fetch: authenticatedFetch }
+const { dispatch } = useGuiSession(onError, options)
+return <ServerView {...options} send={async (...args) => { await dispatch(...args) }}/>
+```
+
+- `/ai/customers` 是业务路径。上例从 `GET /crm/api/page` 获取初始页，向 `POST /crm/api/action` 发送导航和业务操作。原生 HTML 入口、样式和表单分别为 `/crm/api/view`、`/crm/api/view.css`、`/crm/api/ui-action`。
+- `defineRoutes` 只检查页面路径格式和标题。挂载时保留前缀本身和其下所有路径。例如 `/crm/api/users` 会冲突，`/crm/api-tools` 可正常注册。固定接口优先于快捷读取路径，访问名为 `/menu` 或 `/page` 的业务页时使用 `open`。
+- 前缀以单个斜杠开头，每段可包含字母、数字、下划线和连字符。末尾斜杠可省略。根路径、空段、点段、查询参数和完整 URL 会被拒绝。
+- `<FrameView {...options}/>`、`createPageActions(options)` 和 `post(path, data, options)` 也支持该配置。`fetch` 可省略，原先只传请求函数的写法仍有效。浏览器按前缀隔离上下文，手动同步时使用 `currentView(basePath)` 和 `acceptView(next, previous, basePath)`。
+- MCP 客户端在子进程环境中设置 `MDUI_BASE_PATH=/crm/api`，保留 `MDUI_URL` 为根地址。Node 宿主用 `createMduiMcpServer({ url, basePath })`。详见 [MCP 配置](mcp.md)。
+
+### 从旧接口升级
+
+旧版本使用 `/ai`。分批升级时，先让新版服务端及新版客户端都显式配置 `/ai`，待所有客户端升级后再一同换到 `/mdui`。同一中间件只挂载一个前缀，客户端不会在失败时改用另一地址重试。若业务页本身需要使用 `/ai/...`，需先把接口迁到其他前缀。
 
 ## 模块边界
 
@@ -76,11 +230,11 @@ console.log(result.message, session.snapshot.markdown)
 
 ## Markdown 和表单
 
-`GET /ai/page` 提供当前版本、字段、取值范围和动作。[MarkdownBrowser](../packages/markdown-browser/README.md) 负责解析引用和业务字段、管理版本和上下文，支持 `open`、`read`、`click`、`submit`、`back`。Agent 可将单次选择直接交给 `execute`。已有传输层的客户端可用 `prepareAction` 生成请求体。每个请求都会重建对应的处理函数。参见[完整交互示例](protocol/example.md)。
+`GET /mdui/page` 提供当前版本、字段、取值范围和动作。[MarkdownBrowser](../packages/markdown-browser/README.md) 负责解析引用和业务字段、管理版本和上下文，支持 `open`、`read`、`click`、`submit`、`back`。Agent 可将单次选择直接交给 `execute`。已有传输层的客户端可用 `prepareAction` 生成请求体。每个请求都会重建对应的处理函数。参见[完整交互示例](protocol/example.md)。
 
 - `Field` 使用声明中的 `name`。为 `Input`、`Select` 和 `Quantity` 的最后一个选项传入 `{ name: 'role' }` 等稳定名称。旧页面缺少名称时使用 `id` 或有效的字段标签。
 - 同一表单内字段名必须唯一。未声明表单时按整页检查。提供 `rowId` 后框架自动添加后缀，例如 `quantity.2`，提交时完整保留这个键。
-- `POST /ai/action` 接收 `{ view, version, action, params, fields? }`。原生 HTML 使用 `fields.name` 这样的表单名称。后端校验版本、字段、可写状态和提交目标。禁止提交旧的数字字段名。字段值省略表示保留，空字符串表示清空。
+- `POST /mdui/action` 接收 `{ view, version, action, params, fields? }`。原生 HTML 使用 `fields.name` 这样的表单名称。后端校验版本、字段、可写状态和提交目标。禁止提交旧的数字字段名。字段值省略表示保留，空字符串表示清空。
 - 输入时只修改本地草稿。提交前的编辑对另一个视图不可见。未声明表单的页面可单独提交筛选字段。业务回调应返回新状态，在最终提交时管理外部事务。
 
 ### 表单容器
@@ -104,7 +258,7 @@ return Page({ title: '客户', children: [
 
 ## Agent 接入边界
 
-业务中间件只负责业务会话、页面渲染与操作校验。[Agent 服务](../examples/shared/agent-service.ts)在独立进程内加载模型并管理任务、日志和停止信号。启动时指定目标业务地址，Agent 只通过 `GET /ai/page` 和 `POST /ai/action` 与该地址交互。[实验台](../examples/shared/lab.ts)在浏览器合并业务快照和 Agent SSE 日志，并把任务和停止请求发往 Agent 端口。见[独立部署说明](playground.md#单独运行-agent)。
+业务中间件只负责业务会话、页面渲染与操作校验。[Agent 服务](../examples/shared/agent-service.ts)在独立进程内加载模型并管理任务、日志和停止信号。启动时指定目标业务地址，Agent 只通过 `GET /mdui/page` 和 `POST /mdui/action` 与该地址交互。[实验台](../examples/shared/lab.ts)在浏览器合并业务快照和 Agent SSE 日志，并把任务和停止请求发往 Agent 端口。见[独立部署说明](playground.md#单独运行-agent)。
 
 [解释器](../packages/markdown-browser/src/actions.ts) 只解析当前 Markdown。服务须返回 `text/markdown`，位置行版本须与 `X-Page-Version` 一致。提交响应首行提供成功或失败回执，空一行后是页面。核对页位置行带有 `核对（确认=1，返回=2）` 标记，两项均须指向当前页面的 click 链接。旧脚本可使用 HTTP 批量接口导航和操作独立字段，显式表单须使用 submit，Pi 每轮只选一个可见操作。
 
@@ -183,7 +337,7 @@ const Priority = defineComponent({
 ## 接入浏览器和服务
 
 1. 在 `examples/<应用>/` 放置路由、应用、浏览器入口和服务端入口。参考[待办入口](../examples/tasks/main.tsx)及[中间件](../examples/tasks/server.ts)。
-2. 服务端调用 `createMiddleware(app)`，可用 `createMiddleware(app, { html: createHtmlRenderer(createHuman(theme)) })` 定制主题。普通浏览器访问 `/ai/view` 即可。需要调试面板时，调用 `useGuiSession(onError)` 获取 `snapshot`、连接状态及 `dispatch`，使用 `<ServerView send={send}/>` 独立订阅人类视图的 HTML。AI 视图通过 `/ai/action` 接收 Markdown，调试快照不包含业务 HTML。转发 `send(command, source, version)` 时保留实际显示的版本。
+2. 服务端调用 `createMiddleware(app)`，可用 `createMiddleware(app, { html: createHtmlRenderer(createHuman(theme)) })` 定制主题。普通浏览器访问 `/mdui/view` 即可。需要调试面板时，调用 `useGuiSession(onError)` 获取 `snapshot`、连接状态及 `dispatch`，使用 `<ServerView send={send}/>` 独立订阅人类视图的 HTML。AI 视图通过 `/mdui/action` 接收 Markdown，调试快照不包含业务 HTML。转发 `send(command, source, version)` 时保留实际显示的版本。
 3. 在应用的 `pages/*.html.tsx` 中编写 React 服务端模板，通过 `createHuman` 注册。MDL 模板放在 `pages/*.mdl.mdx`（兼容 `*.ai.mdx`），编译后从 `examples/<应用>/generated/` 引入。省略模板时使用框架默认模板。约定见 [MDX 开发规范](mdx.md)。
 4. 在[浏览器入口](../examples/main.tsx)和 [Vite 配置](../vite.config.ts)分别选择同一个应用的前后端入口。为新应用指定单独的构建目录。业务模块无需注册到框架源码中。
 5. 需要模型时单独启动 [Agent 服务](../examples/agent-server.ts)，在网页使用 [useLab](../examples/shared/lab.ts) 接入。普通业务服务只需要 `createMiddleware(app)`。

@@ -1,6 +1,15 @@
 import { describeFile, isFile, type FileLimits } from './files.js'
 export { encodeRequest, readAttachment, fileError, isFile, validFilename, maxFileBytes } from './files.js'
 
+export const defaultBasePath = '/mdui'
+
+/** Origin-relative HTTP mount, distinct from business page paths. */
+export function normalizeBasePath(path: string = defaultBasePath) {
+  if (typeof path !== 'string' || !/^\/(?:[\w-]+\/)*[\w-]+\/?$/.test(path))
+    throw Error('无效的 basePath，请使用 /mdui 或 /api/mdui 这样的站内前缀')
+  return path.replace(/\/$/, '')
+}
+
 // The public grammar lives in the Markdown itself. Values and choices use JSON
 // string literals so that quotes, spaces and separators round-trip unchanged.
 export type FormRequest = { fields: Record<string, string | number | boolean | File>; action?: number }

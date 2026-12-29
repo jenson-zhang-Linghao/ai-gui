@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, BookOpen, CodeXml, ChevronDown, Monitor, Play, RotateCcw, Square, X } from 'lucide-react'
 import { parseReferences } from '@linghao-ai/mdui/protocol'
-import { useLab, agentPost } from '../shared/lab'
+import { useLab, agentPost, basePath } from '../shared/lab'
 import { AgentPrompt, AgentUsage } from '../shared/agent-ui'
 import { pageIcons } from './icons'
 import { SourceDialog } from '../shared/source-dialog'
@@ -75,7 +75,7 @@ function Modal({ kind, snapshot, close, reset }: { kind: string; snapshot: LabSn
           <dt>back()</dt><dd>退出弹窗或返回之前的页面并保留筛选条件</dd>
         </dl>
         <h3>外部 Agent 接入</h3>
-        <p>先看 <a href="/ai/menu" target="_blank" rel="noreferrer">功能菜单</a> 或读取当前 <a href="/ai/page" target="_blank" rel="noreferrer">Markdown</a>，将当前 Markdown 中的 view、版本、业务动作与参数通过 POST 发送给 <code>/ai/action</code>。使用回复里的新上下文继续操作。接口示例见 README。</p>
+        <p>先看 <a href={basePath + '/menu'} target="_blank" rel="noreferrer">功能菜单</a> 或读取当前 <a href={basePath + '/page'} target="_blank" rel="noreferrer">Markdown</a>，将当前 Markdown 中的 view、版本、业务动作与参数通过 POST 发送给 <code>{basePath}/action</code>。使用回复里的新上下文继续操作。接口示例见 README。</p>
         <h3>统计口径</h3>
         <p>以 o200k_base 对当前人类视图内容的静态 HTML 和 AI 视图原文分词，含 HTML 中的图标，不含样式、脚本及实验台外框。节省比例仅指页面文本。</p>
         <p>统计包含初始化、外部读取及手动操作。耗时为服务端执行和生成视图的平均时间，不含网络与模型推理。清空记录可重新计数。</p>
@@ -170,7 +170,7 @@ function App() {
       const step = async (command: PageRequest | unknown[]) => {
         if (id !== playback.current) throw Error('已停止')
         const input = typeof command === 'string' ? { command } : Array.isArray(command) ? { actions: command } : command
-        const result = await post('action', { version, view: doc.view, ...input, source: '示例' })
+        const result = await post('action', { version, view: doc.view, ...input, source: '示例' }, { basePath })
         version = result.version
         await new Promise(resolve => setTimeout(resolve, 730))
         if (result.markdown) doc = parseReferences(result.markdown.split('\n\n').slice(1).join('\n\n'))
@@ -277,7 +277,7 @@ function App() {
             <button className="source-link" onClick={() => setModal('html')}><CodeXml size={15}/>HTML 源码</button>{expand('人类视图')}</header>
           {layout === 'iframe' && page.kind !== 'menu'
             ? <iframe className="business-iframe" title={page.pageTitle} src="/frame-view"/>
-            : <ServerView send={send} hover={hover} onHover={onHover}/>}
+            : <ServerView basePath={basePath} send={send} hover={hover} onHover={onHover}/>}
         </section>
         <section className="panel ai" hidden={!!expanded && expanded !== 'AI 视图'}>
           <AgentView snapshot={snapshot} send={send} hover={hover}
@@ -297,4 +297,4 @@ function App() {
   </>
 }
 
-createRoot(document.getElementById('root')!).render(window.location.pathname === '/frame-view' ? <FrameView/> : <App/>)
+createRoot(document.getElementById('root')!).render(window.location.pathname === '/frame-view' ? <FrameView basePath={basePath}/> : <App/>)

@@ -13,7 +13,7 @@ const maxCalls = 24
 type Outcome = NonNullable<AgentStatus['outcome']>
 type Observation = Pick<Round, 'mode' | 'markdown'>
 type Events = { publish?: () => void; note?: (command: string, message: string, ok: boolean) => void }
-type RunOptions = Pick<BrowserOptions, 'headers' | 'fetch' | 'files' | 'onView' | 'onDownload'> &
+type RunOptions = Pick<BrowserOptions, 'basePath' | 'headers' | 'fetch' | 'files' | 'onView' | 'onDownload'> &
   (NonNullable<BrowserOptions['start']> | { version?: never; view?: never })
 const submission = obj({ fields: opt(map(union([str(), num(), bool()]))), action: opt(union([int(), lit('back')])), done: opt(bool()) })
 const editOptions = obj({
@@ -81,7 +81,7 @@ export function createAgent(origin: string, events: Events = {}, config = loadCo
     const { version, view, files, headers, fetch: transportFetch, onDownload, onView } = options
     const start = version === undefined ? undefined : { version, view }
     const browser = new MarkdownBrowser({
-      url: origin, signal: controller.signal, start, files, headers, onDownload, onView,
+      url: origin, basePath: options.basePath, signal: controller.signal, start, files, headers, onDownload, onView,
       trace: entry => requests.push(entry),
       // Errors from a host's auth client can contain credentials. Never relay them to Pi or the lab.
       fetch: transportFetch && (async (input, init) => {

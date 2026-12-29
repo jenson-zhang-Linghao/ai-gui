@@ -13,3 +13,4 @@ export type { AIFieldRenderers } from './mdx/fields.js'
 export { controlState, controlHint, isAvailable, optionReason, type Availability, type FieldAvailability,
   type OptionRestrictions, type ControlState } from './components/availability.js'
 export { parseReferences, resolveReference, parseLine, parseForms, type DestinationRef, type FormRequest, type PageRequest, type MarkdownField, type MarkdownLink } from './protocol.js'
+export { defineModule, assertModule, moduleRuntimeVersion, type MduiModule } from './module.js'

@@ -6,7 +6,7 @@ const [target = 'http://127.0.0.1:5173', portText = '5180', mode = 'commerce'] =
 const port = Number(portText)
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Agent 端口无效')
 const handle = createAgentService(target, (origin, events) =>
-  createAgent(origin, events, undefined, undefined, mode === 'commerce' ? '禁止擅自付款。' : ''))
+  createAgent(origin, events, undefined, undefined, mode === 'commerce' ? '禁止擅自付款。' : ''), process.env.MDUI_BASE_PATH)
 const server = createServer((req, res) => {
   handle(req, res).catch(() => {
     if (!res.headersSent) res.writeHead(500)

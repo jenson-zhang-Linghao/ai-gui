@@ -20,10 +20,8 @@ export function defineRoutes<const R extends RouteMap>(entries: R, options: { co
   const paths = Object.keys(entries) as Path[]
   if (!Object.hasOwn(entries, '/')) throw Error('缺少首页 /')
   const titles = new Set<string>()
-  const reserved = new Set(['/menu', '/page', '/events', '/view', '/view-events', '/frame-view'])
   for (const path of paths) {
     if (!/^\/(?:[\w-]+(?:\/[\w-]+)*)?$/.test(path)) throw Error('无效页面路径 ' + path)
-    if (reserved.has(path) || path.startsWith('/ai/')) throw Error('页面路径与框架接口冲突 ' + path)
     const title = entries[path].title
     if (!title.trim() || titles.has(title)) throw Error('缺少或重复的页面标题 ' + title)
     titles.add(title)

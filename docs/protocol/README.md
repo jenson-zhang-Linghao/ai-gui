@@ -60,12 +60,12 @@ node docs/protocol/demo.mjs
 
 ```text
 已关闭 [切换](click:1)
-POST /ai/action 200 {"version":2,"view":"[页面上下文]","action":"lamp.toggle","params":{"id":"7"}}
+POST /mdui/action 200 {"version":2,"view":"[页面上下文]","action":"lamp.toggle","params":{"id":"7"}}
 已切换
 已点亮 [切换](click:1)
 ```
 
-日志中的 `[页面上下文]` 是脱敏占位符。若要单独验证已发布的 npm 包，可在空目录中保存 [demo.mjs](demo.mjs)，再运行以下命令。
+日志中的 `[页面上下文]` 是脱敏占位符。若要单独验证上一版 npm 包（输出前缀为 `/ai`），可在空目录中保存 [demo.mjs](demo.mjs)，再运行以下命令。
 
 ```sh
 npm install @linghao-ai/mdui@0.8.1 @linghao-ai/markdown-browser@0.4.0

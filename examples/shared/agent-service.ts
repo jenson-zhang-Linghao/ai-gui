@@ -7,7 +7,7 @@ type Controller = ReturnType<typeof createAgent>
 type Factory = (origin: string, events: Required<NonNullable<Parameters<typeof createAgent>[1]>>) => Controller
 
 // One trusted business origin per process. A task can never redirect the client.
-export function createAgentService(target: string, factory: Factory = createAgent) {
+export function createAgentService(target: string, factory: Factory = createAgent, basePath?: string) {
   const url = new URL(target)
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.href !== url.origin + '/')
     throw Error('请提供业务服务的 HTTP 或 HTTPS 根地址')
@@ -44,7 +44,7 @@ export function createAgentService(target: string, factory: Factory = createAgen
   async function run(agent: Controller, task: string, version: number, view?: string, clientId?: string, attachment?: File) {
     const runId = ++generation
     try {
-      await agent.run(task, { version, view, files: attachment && new Map([['attachment_1', attachment]]),
+      await agent.run(task, { basePath, version, view, files: attachment && new Map([['attachment_1', attachment]]),
         async onDownload(file, info) {
           // Binary data is delivered privately to the requesting tab, never in status/history.
           if (!clientId) return
