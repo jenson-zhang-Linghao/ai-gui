@@ -12,6 +12,9 @@ The Agent uses HTTP and Markdown. It needs no graphical browser, DOM access or s
 | --- | --- |
 | [@linghao-ai/mdui](https://www.npmjs.com/package/@linghao-ai/mdui) | Server-side page programs, action handling, HTML and Markdown rendering |
 | [@linghao-ai/markdown-browser](https://www.npmjs.com/package/@linghao-ai/markdown-browser) | Dependency-free interpreter that resolves numbered links and submits business fields |
+| [@linghao-ai/mdui-mcp](https://www.npmjs.com/package/@linghao-ai/mdui-mcp) | Stdio server for third-party MCP clients. Each process owns one MarkdownBrowser and one business identity. |
+
+For [MCP access](docs/mcp.md), configure the client to launch `npx -y @linghao-ai/mdui-mcp@0.1.0` over stdio. Set `MDUI_URL` to the business origin, for example `http://127.0.0.1:5173`, and pass an optional bearer token in `MDUI_TOKEN` through the host. Start a separate process for each independent task or user. The first call to `open` with `{}` returns the home page.
 
 Run `npm run dev:files` and open the [file demo](http://127.0.0.1:5193/files) to download a template, submit it for validation and export the result. MarkdownBrowser 0.3.0 supports local drafts and file references. MDUI 0.8.0 handles multipart uploads and attachment responses through the existing `submit` and `click` links.
 

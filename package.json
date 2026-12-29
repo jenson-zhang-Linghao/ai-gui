@@ -6,15 +6,17 @@
   "scripts": {
     "build:browser": "npm run build --workspace @linghao-ai/markdown-browser",
     "pack:browser": "npm pack --workspace @linghao-ai/markdown-browser",
+    "build:mcp": "npm run build:browser && npm run build --workspace @linghao-ai/mdui-mcp",
+    "pack:mcp": "npm run build:browser && npm pack --workspace @linghao-ai/mdui-mcp",
     "build:framework": "npm run build:browser && npm run build --workspace @linghao-ai/mdui",
     "pack:framework": "npm run pack:browser && npm pack --workspace @linghao-ai/mdui",
     "test:package": "node scripts/test-package.mjs",
     "premdx": "npm run build:framework",
     "mdx": "node scripts/compile-mdx.mjs",
     "predev": "npm run mdx",
-    "prebuild": "npm run mdx",
+    "prebuild": "npm run mdx && npm run build --workspace @linghao-ai/mdui-mcp",
     "prepreview": "npm run mdx",
-    "pretest": "npm run mdx",
+    "pretest": "npm run mdx && npm run build --workspace @linghao-ai/mdui-mcp",
     "preverify:ai": "npm run mdx",
     "dev:files": "npm run dev -- --mode files --port 5193",
     "dev:tasks": "npm run dev -- --mode tasks --port 5174",
@@ -54,6 +56,7 @@
   },
   "workspaces": [
     "packages/markdown-browser",
-    "packages/mdui"
+    "packages/mdui",
+    "packages/mdui-mcp"
   ]
 }

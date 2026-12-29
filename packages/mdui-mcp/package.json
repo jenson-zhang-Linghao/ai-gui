@@ -1,0 +1,31 @@
+{
+  "name": "@linghao-ai/mdui-mcp",
+  "version": "0.1.0",
+  "description": "Operate MDUI pages from MCP clients over stdio using MarkdownBrowser.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jenson-zhang-Linghao/mdui.git",
+    "directory": "packages/mdui-mcp"
+  },
+  "publishConfig": { "access": "public" },
+  "engines": { "node": ">=22.19.0" },
+  "files": ["dist"],
+  "bin": { "mdui-mcp": "dist/cli.js" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@linghao-ai/markdown-browser": "0.4.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.3"
+  }
+}

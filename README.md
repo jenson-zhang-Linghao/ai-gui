@@ -8,6 +8,8 @@
 
 Agent 通过 HTTP 读写页面，无需启动 Chrome、解析 DOM 或操作屏幕。页面声明、校验规则和业务处理函数都留在服务端。
 
+**接入第三方 Agent**　支持 MCP 的客户端可通过 [mdui-mcp 配置指南](docs/mcp.md)启动 stdio 子进程。Agent 使用固定的 9 个工具阅读和操作页面，MarkdownBrowser 负责解释编号、组装请求和维护会话。
+
 ![用户管理页面，左侧是 HTML 表格，中间是带编号操作的 AI 视图，右侧是任务和执行日志](docs/users.png)
 
 ## 三个角色
@@ -109,6 +111,7 @@ npm run dev
 | --- | --- |
 | [@linghao-ai/markdown-browser](https://www.npmjs.com/package/@linghao-ai/markdown-browser) | 已有兼容的业务服务，只需客户端解释器。零运行时依赖 |
 | [@linghao-ai/mdui](https://www.npmjs.com/package/@linghao-ai/mdui) | 编写页面、挂载服务端中间件。按需添加 React HTML 渲染、MDX 模板或调试面板 |
+| [@linghao-ai/mdui-mcp](https://www.npmjs.com/package/@linghao-ai/mdui-mcp) | 使用 `npx -y @linghao-ai/mdui-mcp@0.1.0` 启动 stdio 服务，支持[按会话配置认证](packages/mdui-mcp/README.md) |
 
 连接运行中的订单演示，先执行 `npm install @linghao-ai/markdown-browser`，将以下代码保存为 `client.mjs`，运行 `node client.mjs`。
 
