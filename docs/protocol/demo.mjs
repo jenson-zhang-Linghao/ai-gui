@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { defineRoutes, definePage, defineApp } from '@linghao-ai/ai-gui'
-import { createMiddleware } from '@linghao-ai/ai-gui/server'
+import { defineRoutes, definePage, defineApp } from '@linghao-ai/mdui'
+import { createMiddleware } from '@linghao-ai/mdui/server'
 import { MarkdownBrowser, parseLine } from '@linghao-ai/markdown-browser'
 
-// AISP server. The page program creates a fresh handler for the current state.
+// MDSP server. The page program creates a fresh handler for the current state.
 const manifest = defineRoutes({ '/': { title: '设备中心' }, '/lamp': { title: '台灯' } })
 const lamp = definePage({
   path: '/lamp', title: '台灯', initialState: () => false,

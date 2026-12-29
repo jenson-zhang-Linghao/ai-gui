@@ -1,4 +1,4 @@
-import { defineRoutes } from '@linghao-ai/ai-gui'
+import { defineRoutes } from '@linghao-ai/mdui'
 import Menu from '../generated/menu.ai.mdx.js'
 import Orders from '../generated/orders.ai.mdx.js'
 import NewOrder from '../generated/orders-new.ai.mdx.js'

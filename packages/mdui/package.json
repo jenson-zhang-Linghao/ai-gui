@@ -1,15 +1,15 @@
 {
-  "name": "@linghao-ai/ai-gui",
+  "name": "@linghao-ai/mdui",
   "version": "0.6.0",
   "type": "module",
-  "description": "Versioned actions for React and Markdown views of the same application.",
+  "description": "Render HTML and MDL from one TypeScript page and handle MDSP actions on the server.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jenson-zhang-Linghao/ai-gui.git",
-    "directory": "packages/ai-gui"
+    "url": "git+https://github.com/jenson-zhang-Linghao/mdui.git",
+    "directory": "packages/mdui"
   },
-  "homepage": "https://github.com/jenson-zhang-Linghao/ai-gui#readme",
-  "bugs": "https://github.com/jenson-zhang-Linghao/ai-gui/issues",
+  "homepage": "https://github.com/jenson-zhang-Linghao/mdui#readme",
+  "bugs": "https://github.com/jenson-zhang-Linghao/mdui/issues",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
@@ -106,6 +106,6 @@
     "@types/react-dom": "19.2.3"
   },
   "dependencies": {
-    "@linghao-ai/markdown-browser": "0.2.0"
+    "@linghao-ai/markdown-browser": "0.2.1"
   }
 }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { ChevronDown, Sparkles, Square } from 'lucide-react'
-import type { AgentStatus } from '@linghao-ai/ai-gui'
+import type { AgentStatus } from '@linghao-ai/mdui'
 
 export function AgentPrompt({ task, setTask, examples, placeholder, busy, connected, requestTask, stop }: {
   task: string

@@ -1,6 +1,6 @@
 import { Agent, type AgentTool, type AgentToolResult, type StreamFn } from '@earendil-works/pi-agent-core'
 import { bool, lit, int, map, num, obj, oneOf, opt, str, union } from '@earendil-works/pi-schema'
-import type { AgentStatus, Round } from '@linghao-ai/ai-gui'
+import type { AgentStatus, Round } from '@linghao-ai/mdui'
 import { deepseekModel, loadConfig, streamDeepseek } from './deepseek'
 import { InvalidSelection, MarkdownBrowser, parseLine, type MarkdownPage, type Selection } from '@linghao-ai/markdown-browser'
 

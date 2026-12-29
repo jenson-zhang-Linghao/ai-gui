@@ -1,6 +1,6 @@
 # 从点击到保存，完整交互示例
 
-[协议中心](README.md) · [兼容性检查](conformance.md) · [AIML 页面标记](aiml.md) · [AISP 服务端处理](aisp.md) · [可执行测试](../../tests/protocol-example.test.ts)
+[协议中心](README.md) · [兼容性检查](conformance.md) · [MDL 页面标记](mdl.md) · [MDSP 服务端处理](mdsp.md) · [可执行测试](../../tests/protocol-example.test.ts)
 
 示例业务服务只有一条用户记录。为便于阅读，`ctx_list` 等短字符串代表服务端生成的页面上下文。本例的编号和上下文只对这一轮示例有效。下列 HTTP 报文省略主机、长度等传输头。测试用真实的 MarkdownBrowser 读取这些响应，逐项比对它生成的请求。
 

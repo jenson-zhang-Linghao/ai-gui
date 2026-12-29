@@ -1,7 +1,7 @@
 import { agentFor } from './agent-fixture'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createSession } from '@linghao-ai/ai-gui/server'
+import { createSession } from '@linghao-ai/mdui/server'
 import { tasks } from '../examples/tasks/app'
 import { call, config, click, scripted } from './pi-stream'
 

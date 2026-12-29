@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { createMiddleware, createSession } from '@linghao-ai/ai-gui/server'
+import { createMiddleware, createSession } from '@linghao-ai/mdui/server'
 import { commerce } from '../examples/commerce/app'
 import { createAgentService } from '../examples/shared/agent-service'
 import { createAgent } from '../examples/shared/adapters/pi-agent'
@@ -12,7 +12,7 @@ import { config, scripted, call, click } from './pi-stream'
 
 test('独立进程只凭 URL 和服务返回的 Markdown 选择动态动作及业务字段', async t => {
   const calls: unknown[] = []
-  // A tiny unrelated server with no AI-GUI session or page model.
+  // A tiny unrelated server with no MDUI session or page model.
   const api = await listen(async (req, res) => {
     let body = ''
     for await (const chunk of req) body += chunk
@@ -137,7 +137,7 @@ test('两套业务服务的依赖均不包含 Agent 与模型适配器', async (
   for (const mode of ['development', 'tasks']) {
     const config = await loadConfigFromFile({ command: 'serve', mode })
     assert(config)
-    assert(config.dependencies.some(file => file.endsWith('packages/ai-gui/dist/server.js')))
+    assert(config.dependencies.some(file => file.endsWith('packages/mdui/dist/server.js')))
     assert(!config.dependencies.some(file => /adapters|agent-service|agent-server/.test(file)))
   }
 })

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, BookOpen, CodeXml, ChevronDown, Monitor, Play, RotateCcw, Square, X } from 'lucide-react'
-import { parseReferences } from '@linghao-ai/ai-gui/protocol'
+import { parseReferences } from '@linghao-ai/mdui/protocol'
 import { useLab, agentPost } from '../shared/lab'
 import { AgentPrompt, AgentUsage } from '../shared/agent-ui'
 import { pageIcons } from './icons'
@@ -10,10 +10,10 @@ import userSource from './pages/users.page.ts?raw'
 import orderSource from './pages/orders.page.ts?raw'
 import customerSource from './pages/customers.page.ts?raw'
 import statsSource from './pages/stats.page.ts?raw'
-import { AgentView, Console, Expand, Metrics } from '@linghao-ai/ai-gui/devtools'
-import { FrameView, ServerView, post, type LabSnapshot } from '@linghao-ai/ai-gui/react'
+import { AgentView, Console, Expand, Metrics } from '@linghao-ai/mdui/devtools'
+import { FrameView, ServerView, post, type LabSnapshot } from '@linghao-ai/mdui/react'
 import './style.css'
-import type { PageRequest } from '@linghao-ai/ai-gui'
+import type { PageRequest } from '@linghao-ai/mdui'
 
 
 const templates = import.meta.glob<string>('./pages/*.ai.mdx', { query: '?raw', eager: true, import: 'default' })
@@ -221,7 +221,7 @@ function App() {
   const help = () => setModal('help')
   return <>
     <nav><div className="wrap">
-      <img src="/mark.svg" alt="" width="34"/><strong>AI-GUI</strong><span className="brand-label">交互实验台</span>
+      <img src="/mark.svg" alt="" width="34"/><strong>MDUI</strong><span className="brand-label">交互实验台</span>
       <div className="page-nav">
         {Object.keys(routes).map(path => {
           const Icon = pageIcons[path as keyof typeof pageIcons]

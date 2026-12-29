@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { controlAction, defineApp, definePage, defineRoutes, executeBatch, visibleControls,
-  type FieldDefinition, type FieldValue } from '@linghao-ai/ai-gui'
-import { createHuman } from '@linghao-ai/ai-gui/react'
-import { createSession } from '@linghao-ai/ai-gui/server'
+  type FieldDefinition, type FieldValue } from '@linghao-ai/mdui'
+import { createHuman } from '@linghao-ai/mdui/react'
+import { createSession } from '@linghao-ai/mdui/server'
 import { tasks } from '../examples/tasks/app'
 import { PlannedDate } from '../examples/tasks/date-picker'
 

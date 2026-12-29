@@ -1,7 +1,7 @@
-import { createHtmlRenderer } from '@linghao-ai/ai-gui/ssr'
+import { createHtmlRenderer } from '@linghao-ai/mdui/ssr'
 import { countTokens } from 'gpt-tokenizer/encoding/o200k_base'
-import type { Page } from '@linghao-ai/ai-gui'
-import { createMiddleware, createSession as startSession } from '../../packages/ai-gui/dist/server.js'
+import type { Page } from '@linghao-ai/mdui'
+import { createMiddleware, createSession as startSession } from '../../packages/mdui/dist/server.js'
 import { commerce } from './app'
 import { Human } from './theme'
 

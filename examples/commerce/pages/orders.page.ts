@@ -1,5 +1,5 @@
-import { definePage } from '@linghao-ai/ai-gui'
-import type { Control, ModalRow } from '@linghao-ai/ai-gui'
+import { definePage } from '@linghao-ai/mdui'
+import type { Control, ModalRow } from '@linghao-ai/mdui'
 import type { User } from './users.page'
 import {
   aggregate, available, coupons, emptyShipping, home, initialOrders, methods, money, products, statuses,

@@ -1,7 +1,7 @@
 // Separate process: only the HTTP origin crosses the test boundary.
 import { createAgent } from '../examples/shared/adapters/pi-agent'
 import { call, click, config, scripted } from './pi-stream'
-import { parseLine } from '@linghao-ai/ai-gui/protocol'
+import { parseLine } from '@linghao-ai/mdui/protocol'
 
 const agent = createAgent(process.argv[2], {}, config, scripted([
   click('编辑'),

@@ -1,4 +1,4 @@
-import { definePage } from '@linghao-ai/ai-gui'
+import { definePage } from '@linghao-ai/mdui'
 import { nameIssue, validateName, type User } from './users.page'
 import { money, aggregate, type Order } from './order-data'
 

@@ -7,9 +7,10 @@ examples/*/generated/
 
 dist-tasks/
 dist-agent/
-packages/ai-gui/src/mdx/default.generated.js
+packages/mdui/src/mdx/default.generated.js
 ai-gui-*.tgz
 linghao-ai-ai-gui-*.tgz
+linghao-ai-mdui-*.tgz
 
 # Local credentials and machine-specific settings
 .env

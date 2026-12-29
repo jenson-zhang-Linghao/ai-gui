@@ -1,8 +1,8 @@
-import { parseLine } from '@linghao-ai/ai-gui'
+import { parseLine } from '@linghao-ai/mdui'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createSession } from '@linghao-ai/ai-gui/server'
-import { defineApp, definePage, defineRoutes, executeBatch, visibleControls } from '@linghao-ai/ai-gui'
+import { createSession } from '@linghao-ai/mdui/server'
+import { defineApp, definePage, defineRoutes, executeBatch, visibleControls } from '@linghao-ai/mdui'
 import { tasks } from '../examples/tasks/app'
 import { commerce } from '../examples/commerce/app'
 

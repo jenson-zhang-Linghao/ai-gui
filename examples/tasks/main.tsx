@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ArrowLeft, ChevronDown, Monitor, Play, Square, SquareTerminal, X } from 'lucide-react'
-import { type PageRequest, type AgentStatus } from '@linghao-ai/ai-gui'
-import { AgentView, Console, Expand } from '@linghao-ai/ai-gui/devtools'
-import { ServerView, post } from '@linghao-ai/ai-gui/react'
-import { parseReferences } from '@linghao-ai/ai-gui/protocol'
+import { type PageRequest, type AgentStatus } from '@linghao-ai/mdui'
+import { AgentView, Console, Expand } from '@linghao-ai/mdui/devtools'
+import { ServerView, post } from '@linghao-ai/mdui/react'
+import { parseReferences } from '@linghao-ai/mdui/protocol'
 import { useLab, agentPost } from '../shared/lab'
 import { AgentPrompt, AgentUsage } from '../shared/agent-ui'
 import './style.css'
@@ -118,7 +118,7 @@ function Tasks() {
 
   return <>
     <nav><div className="wrap">
-      <img src="/mark.svg" alt="" width="34"/><strong>AI-GUI</strong>
+      <img src="/mark.svg" alt="" width="34"/><strong>MDUI</strong>
       <div className="page-nav">
         {Object.keys(routes).map(path => {
           const link = page.navigation?.find(item => item.path === path)?.link
@@ -178,5 +178,5 @@ function Tasks() {
   </>
 }
 
-document.title = 'AI-GUI · 任务中心'
+document.title = 'MDUI · 任务中心'
 createRoot(document.getElementById('root')!).render(<Tasks/>)

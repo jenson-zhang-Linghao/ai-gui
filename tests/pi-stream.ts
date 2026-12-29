@@ -1,4 +1,4 @@
-import { parseLine } from '@linghao-ai/ai-gui/protocol'
+import { parseLine } from '@linghao-ai/mdui/protocol'
 import { createAssistantMessageEventStream, type AssistantMessage, type JsonObject, type TranscriptContext } from '@earendil-works/pi-ai'
 import type { StreamFn } from '@earendil-works/pi-agent-core'
 

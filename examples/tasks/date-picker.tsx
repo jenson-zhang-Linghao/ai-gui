@@ -1,4 +1,4 @@
-import { DefaultField, type HumanFieldProps } from '@linghao-ai/ai-gui/react'
+import { DefaultField, type HumanFieldProps } from '@linghao-ai/mdui/react'
 import { X } from 'lucide-react'
 
 // Two human affordances share one logical field and one action reference.

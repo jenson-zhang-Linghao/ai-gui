@@ -7,9 +7,9 @@ export type PluginOptions = {
   onTemplateChange?: (path: string) => void | Promise<void>
 }
 
-export function aiGui(options: PluginOptions = {}): Plugin {
+export function mdui(options: PluginOptions = {}): Plugin {
   return {
-    name: 'ai-gui',
+    name: 'mdui',
     enforce: 'pre',
     async transform(code, id) {
       if (id.endsWith('.ai.mdx')) return { code: await compileTemplate(code, id), map: null }
@@ -32,3 +32,6 @@ export function aiGui(options: PluginOptions = {}): Plugin {
     },
   }
 }
+
+// Preserve existing Vite configurations when only the package import changes.
+export { mdui as aiGui }

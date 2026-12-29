@@ -1,4 +1,4 @@
-import { defineRoutes } from '@linghao-ai/ai-gui'
+import { defineRoutes } from '@linghao-ai/mdui'
 import Plan from './generated/plan.ai.mdx.js'
 import Tasks from './generated/tasks.ai.mdx.js'
 

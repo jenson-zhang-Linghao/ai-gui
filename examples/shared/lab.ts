@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
-import type { AgentStatus, Entry } from '@linghao-ai/ai-gui'
-import { acceptView, currentView, post, useGuiSession } from '@linghao-ai/ai-gui/react'
+import type { AgentStatus, Entry } from '@linghao-ai/mdui'
+import { acceptView, currentView, post, useGuiSession } from '@linghao-ai/mdui/react'
 
 const clientId = crypto.randomUUID()
 let taskView: string | undefined

@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
-import type { Middleware } from '@linghao-ai/ai-gui/server'
+import type { Middleware } from '@linghao-ai/mdui/server'
 
 export function client(app: Middleware) {
   // Simulate the tab carrying its own context between independent HTTP calls.

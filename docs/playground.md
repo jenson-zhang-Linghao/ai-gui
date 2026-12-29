@@ -41,7 +41,7 @@
 
 ![顶层功能菜单及 Markdown](menu.png)
 
-- 菜单由 [menu.page.ts](../examples/commerce/pages/menu.page.ts) 基于[路由表](../packages/ai-gui/src/core/routes.ts)生成。首页不含订单记录、客户资料或表单字段。
+- 菜单由 [menu.page.ts](../examples/commerce/pages/menu.page.ts) 基于[路由表](../packages/mdui/src/core/routes.ts)生成。首页不含订单记录、客户资料或表单字段。
 - 业务页提供「功能菜单」入口，也可以执行 `open("/")`。进入子页面后 `back()` 逐层返回。正在编辑或选择商品时，先处理当前表单或弹窗。
 - 外部 Agent 可随时读取[菜单 Markdown](http://127.0.0.1:5173/ai/menu)。当前页为菜单时返回可点击的编号。在其他页面上，它列出路径和当前可用的跳转命令，不改变页面状态，也不复用首页的编号。
 - 直接打开业务页或在当前页继续任务时沿用当前 Markdown，不重复发送整个目录。可运行 `npm run verify:ai -- 菜单选页查单` 从首页复测。
@@ -66,7 +66,7 @@
 - 从订单页发起「查订单 #1003 的用户，去用户管理核对账号状态」。初始结果是王五，账号已禁用。
 - 发起「给张三的待发货订单发货，并确认新状态」。初始数据中仅 #1001 符合条件，操作后变为已发货。所有订单、付款和物流状态都是当前客户端的演示数据。
 
-[路由](../packages/ai-gui/src/core/router.ts) 将页面跳转注册成有编号的动作。模型可以点击 Markdown 里的导航、订单或用户名，无需预先知道页面路径。每次调用提供当前页面的完整或精简 Markdown，以及最多三条最近的操作摘要。摘要保留相关来源行，便于跨页核对。历史编号不可复用。
+[路由](../packages/mdui/src/core/router.ts) 将页面跳转注册成有编号的动作。模型可以点击 Markdown 里的导航、订单或用户名，无需预先知道页面路径。每次调用提供当前页面的完整或精简 Markdown，以及最多三条最近的操作摘要。摘要保留相关来源行，便于跨页核对。历史编号不可复用。
 
 ![跨页查询示例](orders.png)
 
@@ -224,7 +224,7 @@ curl -i http://127.0.0.1:5173/ai/action \
   -d '{"version":6,"view":"...","fields":{"query":"张三","level":"金卡"},"delta":true}'
 ```
 
-- 兼容旧版脚本的 `actions` 批次中，点击写业务名称，填写写成 `[字段, 值]`。重名操作用 `"张三/订单"` 或 `"#101/订单"`，返回用 `"back"`。跨页和弹窗切换后只能用名称。仅匹配当前可见控件。`/ai/action` 的批次不能填写或提交显式表单，请按 [AIML 表单规则](protocol/aiml.md#31-表单容器) 一次提交该表单的字段与动作。
+- 兼容旧版脚本的 `actions` 批次中，点击写业务名称，填写写成 `[字段, 值]`。重名操作用 `"张三/订单"` 或 `"#101/订单"`，返回用 `"back"`。跨页和弹窗切换后只能用名称。仅匹配当前可见控件。`/ai/action` 的批次不能填写或提交显式表单，请按 [MDL 表单规则](protocol/mdl.md#31-表单容器) 一次提交该表单的字段与动作。
 - 批量操作按完整用户目录判断同名，筛选和翻页不会消除歧义。同名时请先核对身份，再用 `"#101/开单"`、`"#101/选择"` 等指定当前可见的行。在订单列表点击同名用户时用订单号，如 `"#1001/张三"`。仅传姓名、按钮名或控件编号会返回 400。HTTP 操作入口拒绝直接提交数字编号。
 - 每批最多 20 步。遇到核对页、保存、确认提交或错误会停下。已完成的操作保留，不会回滚。用 `X-Actions-Completed` 核对已完成步数，避免重放整批。Pi Agent 不使用此批量接口。
 - 响应先给执行结果，空行后给 Markdown。默认全量。开启 `delta` 后检查 `X-Page-Mode`。若为 `delta`，仅在本地版本等于 `X-Base-Version` 时合并。按 `@行号 内容` 逐行覆盖，行号从 1 开始，空内容表示空行。将总行数调到增量标题标明的行数，再更新至 `X-Page-Version`。版本不符时先从宿主获取有效的 version 和 view，再用 `read()` 重读。无上下文的 GET 将打开初始页。若为 `full`，直接替换页面。
@@ -261,8 +261,8 @@ curl -i http://127.0.0.1:5173/ai/action \
 
 ## 实现与边界
 
-- [页面定义](../examples/commerce/pages/users.page.ts) 声明用户管理业务。[运行时](../packages/ai-gui/src/core/runtime.ts) 解析指令并分发给[组件](../packages/ai-gui/src/components/index.ts)注册的事件。
-- [packages/ai-gui/src/server.ts](../packages/ai-gui/src/server.ts) 按请求恢复上下文、校验操作并返回页面，同一套中间件用于 Vite 开发和预览。
-- [HTML 渲染器](../packages/ai-gui/src/renderers/html.tsx) 和 [Markdown 渲染器](../packages/ai-gui/src/renderers/markdown.ts) 读取相同的页面对象。[实验台](../examples/commerce/main.tsx) 负责交互、指令调度与示例回放。
+- [页面定义](../examples/commerce/pages/users.page.ts) 声明用户管理业务。[运行时](../packages/mdui/src/core/runtime.ts) 解析指令并分发给[组件](../packages/mdui/src/components/index.ts)注册的事件。
+- [packages/mdui/src/server.ts](../packages/mdui/src/server.ts) 按请求恢复上下文、校验操作并返回页面，同一套中间件用于 Vite 开发和预览。
+- [HTML 渲染器](../packages/mdui/src/renderers/html.tsx) 和 [Markdown 渲染器](../packages/mdui/src/renderers/markdown.ts) 读取相同的页面对象。[实验台](../examples/commerce/main.tsx) 负责交互、指令调度与示例回放。
 
 此版本只供本机实验。没有身份鉴别、用户权限隔离和数据库。确认页是流程步骤，操作者可自行确认。接入真实业务前，需要按调用者隔离会话、在服务端执行授权、限制敏感操作并保护日志中的输入数据。

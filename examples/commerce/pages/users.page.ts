@@ -1,4 +1,4 @@
-import { definePage } from '@linghao-ai/ai-gui'
+import { definePage } from '@linghao-ai/mdui'
 
 const roles = ['管理员', '编辑员', '访客']
 const statuses = ['全部', '正常', '禁用']

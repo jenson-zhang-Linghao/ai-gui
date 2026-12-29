@@ -1,13 +1,13 @@
 {
-  "name": "ai-gui-examples",
+  "name": "mdui-examples",
   "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build:browser": "npm run build --workspace @linghao-ai/markdown-browser",
     "pack:browser": "npm pack --workspace @linghao-ai/markdown-browser",
-    "build:framework": "npm run build:browser && npm run build --workspace @linghao-ai/ai-gui",
-    "pack:framework": "npm run pack:browser && npm pack --workspace @linghao-ai/ai-gui",
+    "build:framework": "npm run build:browser && npm run build --workspace @linghao-ai/mdui",
+    "pack:framework": "npm run pack:browser && npm pack --workspace @linghao-ai/mdui",
     "test:package": "node scripts/test-package.mjs",
     "premdx": "npm run build:framework",
     "mdx": "node scripts/compile-mdx.mjs",
@@ -34,8 +34,8 @@
     "@earendil-works/pi-agent-core": "1.12.0",
     "@earendil-works/pi-ai": "1.12.0",
     "@earendil-works/pi-schema": "1.12.0",
-    "@linghao-ai/ai-gui": "0.6.0",
-    "@linghao-ai/markdown-browser": "0.2.0",
+    "@linghao-ai/mdui": "0.6.0",
+    "@linghao-ai/markdown-browser": "0.2.1",
     "@mdx-js/mdx": "3.1.1",
     "gpt-tokenizer": "^3.0.0",
     "lucide-react": "1.91.0",
@@ -53,6 +53,6 @@
   },
   "workspaces": [
     "packages/markdown-browser",
-    "packages/ai-gui"
+    "packages/mdui"
   ]
 }

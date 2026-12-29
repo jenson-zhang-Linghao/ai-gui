@@ -1,4 +1,4 @@
-import { defineApp, mapPage, type Destination, type Page, type PageInstance, type Control } from '@linghao-ai/ai-gui'
+import { defineApp, mapPage, type Destination, type Page, type PageInstance, type Control } from '@linghao-ai/mdui'
 import { manifest, type Path } from './routes'
 import usersPage from './pages/users.page'
 import { initialOrders, ordersPage, parentOrderState } from './pages/orders.page'

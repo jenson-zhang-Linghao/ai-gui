@@ -1,10 +1,10 @@
 import { agentFor } from './agent-fixture'
-import { parseForms, parseLine } from '@linghao-ai/ai-gui'
+import { parseForms, parseLine } from '@linghao-ai/mdui'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../examples/commerce/server'
 import { config, scripted, call, report } from './pi-stream'
-import { visibleControls } from '@linghao-ai/ai-gui'
+import { visibleControls } from '@linghao-ai/mdui'
 
 async function setup() {
   const session = createSession()
@@ -173,7 +173,7 @@ test('编辑待付款订单可释放库存，取消订单归还占用的数量',
   assert.match(await click('选择商品'), /机械键盘.*库存 10/)
 })
 
-test('Agent 根据商品页两次返回的 AIML 分别搜索与确认，重新解析变化的提交编号', async () => {
+test('Agent 根据商品页两次返回的 MDL 分别搜索与确认，重新解析变化的提交编号', async () => {
   const session = createSession()
   const refs: number[] = []
   const agent = await agentFor(session, config, scripted([

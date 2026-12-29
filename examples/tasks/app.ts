@@ -1,4 +1,4 @@
-import { defineApp, definePage } from '@linghao-ai/ai-gui'
+import { defineApp, definePage } from '@linghao-ai/mdui'
 import { manifest } from './routes'
 
 function initialState() {

@@ -1,6 +1,6 @@
 import { UserRound, Package, ShoppingBag, Ticket, Truck,
   ClipboardList, Mouse, Keyboard, Headphones, Speaker, Zap, Camera, HardDrive, Cable, Battery, Monitor } from 'lucide-react'
-import { createHuman } from '@linghao-ai/ai-gui/ssr'
+import { createHuman } from '@linghao-ai/mdui/ssr'
 import { pageIcons } from './icons'
 
 const productIcons = [Mouse, Keyboard, Monitor, Headphones, Speaker, Zap, Camera, HardDrive, Cable, Battery]

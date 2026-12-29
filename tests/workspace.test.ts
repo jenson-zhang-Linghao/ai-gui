@@ -1,10 +1,10 @@
 import { agentFor } from './agent-fixture'
-import { parseLine } from '@linghao-ai/ai-gui'
+import { parseLine } from '@linghao-ai/mdui'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession } from '../examples/commerce/server'
 import { config, scripted, click, call, report } from './pi-stream'
-import { executeBatch, markdownUpdate, validateActions, type Action, visibleControls } from '@linghao-ai/ai-gui'
+import { executeBatch, markdownUpdate, validateActions, type Action, visibleControls } from '@linghao-ai/mdui'
 
 function setup() {
   const session = createSession()

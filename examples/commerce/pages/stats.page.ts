@@ -1,4 +1,4 @@
-import { definePage } from '@linghao-ai/ai-gui'
+import { definePage } from '@linghao-ai/mdui'
 import type { User } from './users.page'
 import { money, orderAmounts, statuses, type Order } from './order-data'
 

@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Entry } from '@linghao-ai/ai-gui'
+import type { Entry } from '@linghao-ai/mdui'
 import { createAgent } from './adapters/pi-agent'
 
 type Controller = ReturnType<typeof createAgent>

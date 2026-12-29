@@ -1,11 +1,11 @@
 {
   "name": "@linghao-ai/markdown-browser",
-  "version": "0.2.0",
-  "description": "Execute numbered links and forms from AI GUI Markdown over HTTP.",
+  "version": "0.2.1",
+  "description": "Interpret MDL pages and submit numbered actions and forms over MDSP.",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jenson-zhang-Linghao/ai-gui.git",
+    "url": "git+https://github.com/jenson-zhang-Linghao/mdui.git",
     "directory": "packages/markdown-browser"
   },
   "publishConfig": { "access": "public" },

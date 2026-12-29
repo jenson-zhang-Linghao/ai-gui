@@ -1,12 +1,12 @@
 # @linghao-ai/markdown-browser
 
-用一个实例访问一个 AI GUI 业务服务，执行当前 Markdown 中声明的操作。ESM 包包含 TypeScript 声明，使用标准 Fetch API，无运行时依赖。以下示例使用 Node.js 22 和本仓库的订单实验台。
+用一个实例访问一个 MDUI 业务服务，执行当前 Markdown 中声明的操作。ESM 包包含 TypeScript 声明，使用标准 Fetch API，无运行时依赖。以下示例使用 Node.js 22 和本仓库的订单实验台。
 
 ```sh
 npm install @linghao-ai/markdown-browser
 ```
 
-参阅 [AIML 页面标记](https://github.com/jenson-zhang-Linghao/ai-gui/blob/main/docs/protocol/aiml.md) 和 [完整 HTTP 示例](https://github.com/jenson-zhang-Linghao/ai-gui/blob/main/docs/protocol/example.md)。
+参阅 [MDL 页面标记](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/protocol/mdl.md) 和 [完整 HTTP 示例](https://github.com/jenson-zhang-Linghao/mdui/blob/main/docs/protocol/example.md)。
 
 ```js
 import { MarkdownBrowser } from '@linghao-ai/markdown-browser'

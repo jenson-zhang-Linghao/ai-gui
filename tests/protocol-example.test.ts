@@ -69,11 +69,11 @@ test('协议文档中的 HTTP 往返与解释器一致，包括校验失败后�
   }
 })
 
-test('AIML 双表单示例与 AISP 查询报文一致，不能跨表提交', () => {
-  const aiml = readFileSync(new URL('../docs/protocol/aiml.md', import.meta.url), 'utf8')
-  const aisp = readFileSync(new URL('../docs/protocol/aisp.md', import.meta.url), 'utf8')
-  const page = blocks('md', aiml).find(md => md.includes(':::form selection'))!
-  const request = blocks('json', aisp).find(json => json.includes('ctx_products'))!
+test('MDL 双表单示例与 MDSP 查询报文一致，不能跨表提交', () => {
+  const mdl = readFileSync(new URL('../docs/protocol/mdl.md', import.meta.url), 'utf8')
+  const mdsp = readFileSync(new URL('../docs/protocol/mdsp.md', import.meta.url), 'utf8')
+  const page = blocks('md', mdl).find(md => md.includes(':::form selection'))!
+  const request = blocks('json', mdsp).find(json => json.includes('ctx_products'))!
   const fields = { query: '键盘' }
   assert.deepEqual(prepareAction(page, 8, { action: 2, fields }), JSON.parse(request))
   assert.throws(() => prepareAction(page, 8, { action: 4, fields }), /不属于当前表单/)

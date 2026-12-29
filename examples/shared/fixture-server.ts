@@ -1,7 +1,7 @@
 // Local test fixtures expose the same HTTP contract as the Vite middleware.
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import type { Middleware } from '@linghao-ai/ai-gui/server'
+import type { Middleware } from '@linghao-ai/mdui/server'
 
 export async function listen(middleware: Middleware) {
   const server = createServer((req, res) => middleware(req, res, error => {

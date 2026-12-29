@@ -1,5 +1,5 @@
 import { after } from 'node:test'
-import { createMiddleware, type AppSession } from '@linghao-ai/ai-gui/server'
+import { createMiddleware, type AppSession } from '@linghao-ai/mdui/server'
 import { commerce } from '../examples/commerce/app'
 import { tasks } from '../examples/tasks/app'
 import { createAgent } from '../examples/shared/adapters/pi-agent'

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defineApp, definePage, defineRoutes, parseReferences, parseForms } from '@linghao-ai/ai-gui'
-import { createMiddleware } from '@linghao-ai/ai-gui/server'
+import { defineApp, definePage, defineRoutes, parseReferences, parseForms } from '@linghao-ai/mdui'
+import { createMiddleware } from '@linghao-ai/mdui/server'
 import { InvalidSelection, MarkdownBrowser, prepareAction } from '@linghao-ai/markdown-browser'
 import { listen } from '../examples/shared/fixture-server'
 import { commerce } from '../examples/commerce/app'
@@ -88,7 +88,7 @@ test('服务端独立校验范围，伪造表单、漏传动作、跨表混填�
   assert.deepEqual(hits, ['query'])
 })
 
-test('拒绝嵌套、重名、缺少提交、未闭合及混用隐式作用域的 AIML', () => {
+test('拒绝嵌套、重名、缺少提交、未闭合及混用隐式作用域的 MDL', () => {
   const field = '[name:text] 姓名 = ""'
   const submit = '[保存](submit:1)'
   const valid = [':::form one', field, submit, ':::'].join('\n')

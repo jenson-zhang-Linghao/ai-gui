@@ -1,6 +1,6 @@
 // Live, billable check. Each task gets fresh in-memory fixtures and never touches the browser session.
 import assert from 'node:assert/strict'
-import { createMiddleware } from '@linghao-ai/ai-gui/server'
+import { createMiddleware } from '@linghao-ai/mdui/server'
 import { listen } from './shared/fixture-server.ts'
 import { commerce } from './commerce/app.ts'
 import { createAgent } from './shared/adapters/pi-agent.ts'

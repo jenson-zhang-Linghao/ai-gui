@@ -1,4 +1,4 @@
-# AI-GUI
+# MDUI
 
 **同一个页面，给人渲染 HTML，给 Agent 渲染可操作的 Markdown。**
 
@@ -14,19 +14,19 @@ Agent 通过 HTTP 读写页面，无需启动 Chrome、解析 DOM 或操作屏�
 
 | 组件 | 负责什么 | 从哪里开始 |
 | --- | --- | --- |
-| **AI-GUI 服务端** | 运行页面程序、校验请求、执行操作，渲染 HTML 和 Markdown | [框架 API](packages/ai-gui/README.md) · [服务端示例](examples/commerce/pages/users.page.ts) |
+| **MDUI 服务端** | 运行页面程序、校验请求、执行操作，渲染 HTML 和 Markdown | [框架 API](packages/mdui/README.md) · [服务端示例](examples/commerce/pages/users.page.ts) |
 | **MarkdownBrowser 解释器** | 解析引用和字段，管理版本与上下文，组装 HTTP 请求 | [SDK 文档](packages/markdown-browser/README.md) · [无模型示例](docs/protocol/demo.mjs) |
 | **Agent 或脚本** | 阅读页面、选择目标、填写业务字段、核对结果 | [Pi Agent](examples/shared/adapters/pi-agent.ts) · [规则脚本](examples/agent.mjs) |
 
-项目将页面语言和服务端处理分别写成两份 **v0.2 协议草案**。借用 Web 的分工来理解，**[AIML](docs/protocol/aiml.md)** 像 HTML，描述页面内容、输入字段与链接。**[AISP](docs/protocol/aisp.md)** 像 JSP，规定服务端如何重建页面、处理提交并生成下一页。两者之间使用 HTTP 交换 Markdown 和 JSON。
+项目将页面语言和服务端处理分别写成两份 **v0.2 协议草案**。借用 Web 的分工来理解，**[MDL](docs/protocol/mdl.md)** 像 HTML，描述页面内容、输入字段与链接。**[MDSP](docs/protocol/mdsp.md)** 像 JSP，规定服务端如何重建页面、处理提交并生成下一页。两者之间使用 HTTP 交换 Markdown 和 JSON。
 
 ## 本地启动
 
 建议使用 Node.js 22.19+ 或 24+。手动操作和规则脚本都能在没有模型密钥的情况下运行。
 
 ```sh
-git clone https://github.com/jenson-zhang-Linghao/ai-gui.git
-cd ai-gui
+git clone https://github.com/jenson-zhang-Linghao/mdui.git
+cd mdui
 npm ci
 npm run dev
 ```
@@ -52,7 +52,7 @@ npm run dev
 
 同一次操作，服务端、模型和 HTTP 接口各自看到什么？下面截取实验台编辑页的关键行，省略部分字段并缩短 `view`。
 
-**① 服务端生成 AIML 原文**
+**① 服务端生成 MDL 原文**
 
 ```md
 # 编辑用户
@@ -94,16 +94,18 @@ npm run dev
 
 解释器从引用定义取得 `action` 和 `params`，从当前页取得 `version` 和 `view`。服务端恢复页面，核实操作确实指向用户 101，校验姓名，执行保存，再返回回执和新页面。下一步必须使用新页面的编号。
 
-在 AIML v0.2 中，`:::form edit` 到 `:::` 限定保存操作可提交的字段。打开「新增订单 → 选择商品」可以看到[同页双表单](docs/protocol/aiml.md#31-表单容器)。搜索和确认数量分别提交，解释器和服务端都会拒绝跨表字段。请求无需额外的 `form` 参数。
+在 MDL v0.2 中，`:::form edit` 到 `:::` 限定保存操作可提交的字段。打开「新增订单 → 选择商品」可以看到[同页双表单](docs/protocol/mdl.md#31-表单容器)。搜索和确认数量分别提交，解释器和服务端都会拒绝跨表字段。请求无需额外的 `form` 参数。
 
-[逐条查看 HTTP 报文](docs/protocol/example.md) · [阅读解释器规则](docs/protocol/aiml.md) · [了解服务端执行流程](docs/protocol/aisp.md) · [验证兼容性](docs/protocol/conformance.md)
+[逐条查看 HTTP 报文](docs/protocol/example.md) · [阅读解释器规则](docs/protocol/mdl.md) · [了解服务端执行流程](docs/protocol/mdsp.md) · [验证兼容性](docs/protocol/conformance.md)
 
 ## 在自己的项目中使用
+
+请安装带作用域的框架包 `npm install @linghao-ai/mdui`。无作用域的 `mdui` 属于另一个项目。
 
 | npm 包 | 适用场景 |
 | --- | --- |
 | [@linghao-ai/markdown-browser](https://www.npmjs.com/package/@linghao-ai/markdown-browser) | 已有兼容的业务服务，只需客户端解释器。零运行时依赖 |
-| [@linghao-ai/ai-gui](https://www.npmjs.com/package/@linghao-ai/ai-gui) | 编写页面、挂载服务端中间件。按需添加 React HTML 渲染、MDX 模板或调试面板 |
+| [@linghao-ai/mdui](https://www.npmjs.com/package/@linghao-ai/mdui) | 编写页面、挂载服务端中间件。按需添加 React HTML 渲染、MDX 模板或调试面板 |
 
 连接运行中的订单演示，先执行 `npm install @linghao-ai/markdown-browser`，将以下代码保存为 `client.mjs`，运行 `node client.mjs`。
 
@@ -123,7 +125,7 @@ if (!reply.ok) throw Error(reply.message)
 console.log(browser.markdown)
 ```
 
-要接入自己的业务，先看[从零声明一个应用](docs/framework.md#从零声明一个应用)、[服务端 MDX 模板](docs/mdx.md)和[完整的客户端与服务端示例](docs/protocol/demo.mjs)。从 0.4 升级可查阅[迁移要点](packages/ai-gui/README.md#从-04-升级到-05)。
+要接入自己的业务，先看[从零声明一个应用](docs/framework.md#从零声明一个应用)、[服务端 MDX 模板](docs/mdx.md)和[完整的客户端与服务端示例](docs/protocol/demo.mjs)。从旧包升级可查阅[迁移要点](packages/mdui/README.md#从-05-升级到-06)。
 
 ## 单独运行 Agent
 
@@ -140,7 +142,7 @@ node dist-agent/agent.mjs http://127.0.0.1:5173
 
 业务实例用客户端提交的 `view` 恢复页面状态，重新运行页面程序。各实例需部署相同代码和确定性的初始数据，配置相同的 `AI_GUI_VIEW_KEY`（32 个随机字节的 Base64 编码）。演示默认使用临时密钥，业务服务重启后旧上下文可能失效。
 
-这里的无状态指**服务实例无需共享页面会话**。每个客户端独立演进，旧上下文可被重放。示例仅供本机演示，未提供生产身份认证、跨用户持久化或全局防重放。真实业务仍需独立授权、幂等处理和并发控制。[部署边界](docs/protocol/aisp.md#5-无共享页面存储的多实例模式) · [跨进程测试](tests/stateless.test.ts)
+这里的无状态指**服务实例无需共享页面会话**。每个客户端独立演进，旧上下文可被重放。示例仅供本机演示，未提供生产身份认证、跨用户持久化或全局防重放。真实业务仍需独立授权、幂等处理和并发控制。[部署边界](docs/protocol/mdsp.md#5-无共享页面存储的多实例模式) · [跨进程测试](tests/stateless.test.ts)
 
 ## 开发和验证
 

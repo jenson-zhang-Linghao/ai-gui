@@ -1,8 +1,8 @@
-# AI-GUI
+# MDUI
 
-[简体中文](README.md) · [Framework source](packages/ai-gui/src) · [Package examples](packages/ai-gui/README.md)
+[简体中文](README.md) · [Framework source](packages/mdui/src) · [Package examples](packages/mdui/README.md)
 
-AI-GUI is a TypeScript framework for building applications that people and AI agents can operate together. The server renders one page definition as HTML for people and Markdown with numbered actions for agents. Both use the same server-side state, validation rules and page version.
+MDUI is a TypeScript framework for building applications that people and AI agents can operate together. The server renders one page definition as HTML for people and Markdown with numbered actions for agents. Both use the same server-side state, validation rules and page version.
 
 The Agent uses HTTP and Markdown. It needs no graphical browser, DOM access or screen automation. The visual console is optional.
 
@@ -10,14 +10,14 @@ The Agent uses HTTP and Markdown. It needs no graphical browser, DOM access or s
 
 | Package | Purpose |
 | --- | --- |
-| [@linghao-ai/ai-gui](https://www.npmjs.com/package/@linghao-ai/ai-gui) | Server-side page programs, action handling, HTML and Markdown rendering |
+| [@linghao-ai/mdui](https://www.npmjs.com/package/@linghao-ai/mdui) | Server-side page programs, action handling, HTML and Markdown rendering |
 | [@linghao-ai/markdown-browser](https://www.npmjs.com/package/@linghao-ai/markdown-browser) | Dependency-free interpreter that resolves numbered links and submits business fields |
 
 ## Protocol drafts
 
-AIML v0.2 supports `:::form name` blocks ending in `:::`. Each submit link accepts only fields from its own block. The interpreter and server check this independently. The HTTP payload stays the same. See the [two-form example](docs/protocol/aiml.md#31-表单容器).
+MDL v0.2 supports `:::form name` blocks ending in `:::`. Each submit link accepts only fields from its own block. The interpreter and server check this independently. The HTTP payload stays the same. See the [two-form example](docs/protocol/mdl.md#31-表单容器).
 
-[AIML (AI Markup Language)](docs/protocol/aiml.md) defines a Markdown page, fields, action references and interpreter behavior. [AISP (AI Server Pages)](docs/protocol/aisp.md) defines the HTTP exchange, server-side page reconstruction, action handling and rendering. The [worked example](docs/protocol/example.md) follows one user edit through validation and submission. Both v0.2 drafts are in Chinese. See the [protocol guide](docs/protocol/README.md) and [compatibility checklist](docs/protocol/conformance.md).
+[MDL (Markdown Language)](docs/protocol/mdl.md) defines a Markdown page, fields, action references and interpreter behavior. [MDSP (Markdown Server Pages)](docs/protocol/mdsp.md) defines the HTTP exchange, server-side page reconstruction, action handling and rendering. The [worked example](docs/protocol/example.md) follows one user edit through validation and submission. Both v0.2 drafts are in Chinese. See the [protocol guide](docs/protocol/README.md) and [compatibility checklist](docs/protocol/conformance.md).
 
 For example, a server might return this excerpt from a user form.
 
@@ -37,8 +37,8 @@ The interpreter presents `[保存](submit:3)` to the Agent. When the Agent choos
 Use Node.js 22.19+ or 24+ and npm. Run these commands from a terminal.
 
 ```sh
-git clone https://github.com/jenson-zhang-Linghao/ai-gui.git
-cd ai-gui
+git clone https://github.com/jenson-zhang-Linghao/mdui.git
+cd mdui
 npm ci
 npm run dev
 ```
@@ -82,7 +82,7 @@ The [shared adapters](examples/shared/adapters) connect Pi Agent to DeepSeek. To
 | Path | Purpose |
 | --- | --- |
 | [packages/markdown-browser](packages/markdown-browser) | Dependency-free client SDK for scripts, agents and the Markdown panel |
-| [packages/ai-gui](packages/ai-gui) | Standalone ESM package with TypeScript declarations, page definitions, renderers, server middleware and Vite integration |
+| [packages/mdui](packages/mdui) | Standalone ESM package with TypeScript declarations, page definitions, renderers, server middleware and Vite integration |
 | [examples/commerce](examples/commerce) | Multi-page workflow with draft orders, product selection, coupons and confirmation |
 | [examples/tasks](examples/tasks) | Task lists, semantic date fields and a custom React renderer |
 | [examples/shared](examples/shared) | Agent adapters, task input and usage details shared by both demos |
@@ -98,6 +98,6 @@ npm run pack:framework
 npm run test:package
 ```
 
-The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/ai-gui`. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.2.0.tgz ./linghao-ai-ai-gui-0.6.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/ai-gui/README.md) for the optional entry points and runnable Node examples.
+The demos use the local npm workspace. To use the framework in another project, run `npm install @linghao-ai/mdui`. The unscoped `mdui` package belongs to a different project. You can also install both local archives with `npm install ./linghao-ai-markdown-browser-0.2.1.tgz ./linghao-ai-mdui-0.6.0.tgz`. The core and Node session work without React or a model provider. See the [package guide](packages/mdui/README.md) for the optional entry points and runnable Node examples.
 
 Use `npm run preview` or `npm run preview:tasks` to serve the builds with the required Node middleware. Static hosting alone cannot run the session and action endpoints.

@@ -1,4 +1,4 @@
-import { createMiddleware } from '@linghao-ai/ai-gui/server'
+import { createMiddleware } from '@linghao-ai/mdui/server'
 import { commerce } from '../examples/commerce/app'
 import { listen } from '../examples/shared/fixture-server'
 

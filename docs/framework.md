@@ -1,4 +1,4 @@
-# AI-GUI 框架接入指南
+# MDUI 框架接入指南
 
 一个应用由路由清单、业务状态和页面处理函数组成。后端将页面描述分别渲染成 HTML 和 Markdown，点击和填值由同一组服务端事件处理。业务页只接收 HTML。实验台另接收调试信息。
 
@@ -6,8 +6,8 @@
 
 [协议中心](protocol/README.md) · [兼容性检查](protocol/conformance.md) · [最小 HTTP 示例](protocol/demo.mjs)
 
-- [AIML · AI 标记语言](protocol/aiml.md) 定义 Markdown 页面、字段、操作引用与解释器接口。
-- [AISP · AI 服务端页面](protocol/aisp.md) 定义数据交换、服务端执行与无状态渲染。
+- [MDL · Markdown 页面描述语言](protocol/mdl.md) 定义 Markdown 页面、字段、操作引用与解释器接口。
+- [MDSP · Markdown 服务端页面](protocol/mdsp.md) 定义数据交换、服务端执行与无状态渲染。
 - [完整交互示例](protocol/example.md) 展示读取、点击、失败回执与重新提交。可在仓库根目录执行 `npm test` 验证示例报文。
 
 ## 选择示例
@@ -24,23 +24,23 @@
 
 | 入口 | 用途 |
 | --- | --- |
-| [@linghao-ai/ai-gui](../packages/ai-gui/src/index.ts) | 注册路由、声明页面、组合应用、执行批次和计算增量 |
-| [@linghao-ai/ai-gui/server](../packages/ai-gui/src/server.ts) | 按请求建立页面实例，挂载 Connect 中间件，处理 HTTP、版本和统计 |
-| [@linghao-ai/ai-gui/ssr](../packages/ai-gui/src/ssr.tsx) | 创建服务端 HTML 渲染器，输出可提交的原生表单 |
-| [@linghao-ai/ai-gui/react](../packages/ai-gui/src/browser.ts) | React 视图、标签页内同步、串行派发操作 |
-| [@linghao-ai/ai-gui/devtools](../packages/ai-gui/src/Panels.tsx) | AI 视图、控制台与统计面板 |
-| [@linghao-ai/ai-gui/mdx](../packages/ai-gui/src/mdx/index.ts) | 编译自定义模板、转义页面数据 |
-| [@linghao-ai/ai-gui/vite](../packages/ai-gui/src/vite.ts) | 开发与预览服务挂载、模板转换 |
-| [@linghao-ai/ai-gui/style.css](../packages/ai-gui/src/style.css) | 可选的全局样式 |
+| [@linghao-ai/mdui](../packages/mdui/src/index.ts) | 注册路由、声明页面、组合应用、执行批次和计算增量 |
+| [@linghao-ai/mdui/server](../packages/mdui/src/server.ts) | 按请求建立页面实例，挂载 Connect 中间件，处理 HTTP、版本和统计 |
+| [@linghao-ai/mdui/ssr](../packages/mdui/src/ssr.tsx) | 创建服务端 HTML 渲染器，输出可提交的原生表单 |
+| [@linghao-ai/mdui/react](../packages/mdui/src/browser.ts) | React 视图、标签页内同步、串行派发操作 |
+| [@linghao-ai/mdui/devtools](../packages/mdui/src/Panels.tsx) | AI 视图、控制台与统计面板 |
+| [@linghao-ai/mdui/mdx](../packages/mdui/src/mdx/index.ts) | 编译自定义模板、转义页面数据 |
+| [@linghao-ai/mdui/vite](../packages/mdui/src/vite.ts) | 开发与预览服务挂载、模板转换 |
+| [@linghao-ai/mdui/style.css](../packages/mdui/src/style.css) | 可选的全局样式 |
 | [adapters](../examples/shared/adapters/pi-agent.ts) | 可选的 Pi 与 DeepSeek 适配器，只在服务端载入 |
 
 ## 从零声明一个应用
 
-本仓库先运行 `npm run build:framework`。其他项目可运行 `npm install @linghao-ai/ai-gui`，参见[包接入说明](../packages/ai-gui/README.md)。以下示例保存为 `lamp.mjs` 即可通过 `node lamp.mjs` 运行。
+本仓库先运行 `npm run build:framework`。其他项目可运行 `npm install @linghao-ai/mdui`，参见[包接入说明](../packages/mdui/README.md)。以下示例保存为 `lamp.mjs` 即可通过 `node lamp.mjs` 运行。
 
 ```js
-import { defineApp, definePage, defineRoutes, executeBatch } from '@linghao-ai/ai-gui'
-import { createSession } from '@linghao-ai/ai-gui/server'
+import { defineApp, definePage, defineRoutes, executeBatch } from '@linghao-ai/mdui'
+import { createSession } from '@linghao-ai/mdui/server'
 
 const manifest = defineRoutes({
   '/': { title: '设备中心' },
@@ -110,7 +110,7 @@ return Page({ title: '客户', children: [
 
 ## 语义字段与渲染解耦
 
-0.3 的 `Field` 和 `Action` 把业务声明与渲染配置分开。参考[完整可运行示例和字段类型表](../packages/ai-gui/README.md#语义字段与动作)。
+0.3 的 `Field` 和 `Action` 把业务声明与渲染配置分开。参考[完整可运行示例和字段类型表](../packages/mdui/README.md#语义字段与动作)。
 
 ```ts
 Field({
@@ -145,14 +145,14 @@ Select('配送', state.method, ['自提', '加急'], changeMethod, {
 - `visibleControls(page)` 返回所有可见控件，包括暂时不可用的编号。`availableControls(page)` 只返回当前可以操作的控件。自定义客户端可使用 `controlState(c)`、`controlHint(c)` 和 `optionReason(c, value)`。
 - 同批操作按每一步的新快照检查状态。可先填写任务内容再点击“添加”。先清空再点击时，批次保留清空结果并在点击处停止。状态变化不改变动作身份，切页、换行和过期版本仍受原有规则约束。
 - 按钮置灰适用于可公开的功能。对用户不应看到的操作，不注册该控件。权限校验、业务校验与异步请求去重仍由应用负责。状态原因会写入页面和 AI 上下文，请勿包含敏感信息。
-- 详见[包 API](../packages/ai-gui/README.md#控件状态)和[状态回归测试](../tests/availability.test.ts)。
+- 详见[包 API](../packages/mdui/README.md#控件状态)和[状态回归测试](../tests/availability.test.ts)。
 
 ## 组件树与自定义组件
 
-从 0.2 起，`definePage` 可返回 `Page({ title, children })`。分区和行可以嵌套，叶子可以是文本、徽标、内置控件或注册的组件。参考[独立运行示例](../packages/ai-gui/README.md#组件树与自定义组件)。
+从 0.2 起，`definePage` 可返回 `Page({ title, children })`。分区和行可以嵌套，叶子可以是文本、徽标、内置控件或注册的组件。参考[独立运行示例](../packages/mdui/README.md#组件树与自定义组件)。
 
 ```tsx
-import { defineComponent } from '@linghao-ai/ai-gui'
+import { defineComponent } from '@linghao-ai/mdui'
 
 const Priority = defineComponent({
   name: 'Priority', actions: ['fill'],

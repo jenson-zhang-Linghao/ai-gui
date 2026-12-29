@@ -1,7 +1,7 @@
-import { parseLine } from '@linghao-ai/ai-gui'
+import { parseLine } from '@linghao-ai/mdui'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { definePage, parseCommand } from '@linghao-ai/ai-gui'
+import { definePage, parseCommand } from '@linghao-ai/mdui'
 import { markdown } from '../examples/commerce/routes'
 import usersPage from '../examples/commerce/pages/users.page'
 const { describe, initialState } = usersPage

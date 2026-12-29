@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { MarkdownBrowser, InvalidSelection, type RequestTrace } from '@linghao-ai/markdown-browser'
-import { createMiddleware } from '@linghao-ai/ai-gui/server'
+import { createMiddleware } from '@linghao-ai/mdui/server'
 import { commerce } from '../examples/commerce/app'
 import { listen } from '../examples/shared/fixture-server'
 

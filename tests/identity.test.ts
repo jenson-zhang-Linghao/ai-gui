@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defineApp, definePage, defineRoutes, executeBatch } from '@linghao-ai/ai-gui'
+import { defineApp, definePage, defineRoutes, executeBatch } from '@linghao-ai/mdui'
 import { client } from './http'
-import { createSession, createMiddleware } from '@linghao-ai/ai-gui/server'
-import { createPageActions } from '@linghao-ai/ai-gui/react'
+import { createSession, createMiddleware } from '@linghao-ai/mdui/server'
+import { createPageActions } from '@linghao-ai/mdui/react'
 import { tasks } from '../examples/tasks/app'
 
 test('按 #ID 操作只认行 ID，标题里的编号不能冒充其他对象', async () => {

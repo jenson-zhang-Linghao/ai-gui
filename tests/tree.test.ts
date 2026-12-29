@@ -1,12 +1,12 @@
-import { parseLine } from '@linghao-ai/ai-gui'
+import { parseLine } from '@linghao-ai/mdui'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { defineApp, defineComponent, definePage, defineRoutes, executeBatch, visibleControls,
-  type Components, type ComponentNode, type JsonValue } from '@linghao-ai/ai-gui'
-import { createSession } from '@linghao-ai/ai-gui/server'
-import { createHuman } from '@linghao-ai/ai-gui/react'
+  type Components, type ComponentNode, type JsonValue } from '@linghao-ai/mdui'
+import { createSession } from '@linghao-ai/mdui/server'
+import { createHuman } from '@linghao-ai/mdui/react'
 import { tasks } from '../examples/tasks/app'
 import { manifest as taskRoutes } from '../examples/tasks/routes'
 
